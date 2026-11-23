@@ -407,6 +407,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Both sides of a booking follow its cancellation request.
+    match /cancellationRequests/{requestId} {
+      allow read: if isAuthenticated() && (
+        resource.data.doctorId == request.auth.uid ||
+        isOrgMember(resource.data.organizationId) ||
+        isSupportAdmin()
+      );
+      allow write: if false;
+    }
+
     // Withdrawals: reviews, poster counters and alert lists are staff-only, read through callables.
     match /withdrawalReviews/{reviewId} {
       allow read, write: if false;

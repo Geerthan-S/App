@@ -6,6 +6,7 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { domainCall } from '../shared/callable';
 import { DomainError } from '../shared/errors';
@@ -256,6 +257,9 @@ export const acceptLastMinuteDuty = domainCall('acceptLastMinuteDuty', async (re
       updatedAt: nowTimestamp(),
       version: 1,
     });
+    tx.set(posterStatsRef(duty.organizationId), {
+      organizationId: duty.organizationId, confirmedBookings: FieldValue.increment(1), updatedAt: nowTimestamp(),
+    }, { merge: true });
     const interval: ScheduleInterval = { assignmentId, dutyId: dutyId.data, startAt, endAt, status: 'confirmed' };
     scheduleSnaps.forEach((snap, idx) => {
       tx.set(scheduleRefs[idx], {

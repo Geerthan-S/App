@@ -12,6 +12,8 @@ import { DomainError } from '../shared/errors';
 import { z } from 'zod';
 import { stageAudit } from '../audit/auditLogger';
 import { verificationEvidenceRequired, testingModeNotice } from '../shared/runtime';
+import { posterStatsRef } from '../lastMinute/posterStats';
+import { cancellationRate } from '../cancellations/cancellationRules';
 import { SOLO_PRACTICE, createSoloPractice } from './soloPractice';
 
 export const createOrganizationDraft = domainCall('createOrganizationDraft', async (request: CallableRequest) => {
@@ -187,11 +189,12 @@ export const getHospitalProfile = domainCall('getHospitalProfile', async (reques
   if (!data || (data.verificationState !== 'approved' && !member.exists)) {
     throw new DomainError('RESOURCE_NOT_FOUND', 'Hospital not found', correlationId);
   }
-  const [facilities, reviews, openDuties] = await Promise.all([
+  const [facilities, reviews, openDuties, stats] = await Promise.all([
     orgRef.collection('facilities').limit(20).get(),
     db().collection('feedback').where('targetId', '==', org.id).where('targetType', '==', 'organization')
       .orderBy('createdAt', 'desc').limit(30).get(),
     db().collection('duties').where('organizationId', '==', org.id).where('status', '==', 'published').count().get(),
+    posterStatsRef(org.id).get(),
   ]);
   const initialsOf = (name: unknown) => String(name ?? '').replace(/^dr\.?\s*/i, '').split(/\s+/).filter(Boolean)
     .slice(0, 2).map(part => `${part[0].toUpperCase()}.`).join(' ') || 'Doctor';
@@ -205,6 +208,12 @@ export const getHospitalProfile = domainCall('getHospitalProfile', async (reques
     verified: data.verificationState === 'approved',
     isDemo: data.isDemo === true,
     openDuties: openDuties.data().count,
+    // Counts only; reasons are never shown.
+    cancellations: {
+      confirmedBookings: Number(stats.data()?.confirmedBookings ?? 0),
+      cancelledByPoster: Number(stats.data()?.cancellationsByPoster ?? 0),
+      cancellationRate: cancellationRate(stats.data()),
+    },
     facilities: facilities.docs.map(f => ({ name: f.data().name ?? null, address: f.data().address ?? null, city: f.data().city ?? null })),
     reviews: reviews.docs.map(r => ({
       rating: Number(r.data().rating ?? 0),

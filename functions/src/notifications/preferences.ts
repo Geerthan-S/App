@@ -11,14 +11,16 @@ export const NOTIFICATION_CATEGORIES = ['applications', 'duty_alerts', 'verifica
 export type NotificationCategory = typeof NOTIFICATION_CATEGORIES[number] | 'general';
 
 /** Time-critical: the person must act or their shift changed. */
-export const CRITICAL_EVENT_TYPES = new Set(['application.selected', 'assignment.cancelled', 'assignment.expired']);
+export const CRITICAL_EVENT_TYPES = new Set([
+  'application.selected', 'assignment.cancelled', 'assignment.expired', 'cancellation.requested',
+]);
 
 /** Platform operates in India; quiet hours are interpreted in IST. */
 const IST_OFFSET_MINUTES = 5 * 60 + 30;
 
 export const categoryOf = (eventType: string): NotificationCategory => {
   if (eventType === 'duty.saved_search_match') return 'duty_alerts';
-  if (/^(application|assignment)\./.test(eventType) || eventType === 'duty.updated') return 'applications';
+  if (/^(application|assignment|cancellation)\./.test(eventType) || eventType === 'duty.updated') return 'applications';
   if (eventType.startsWith('verification.')) return 'verification';
   if (eventType.startsWith('organization.')) return 'team';
   if (eventType.startsWith('chat.')) return 'messages';

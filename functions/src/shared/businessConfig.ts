@@ -88,6 +88,25 @@ export const WithdrawalPolicySchema = z.object({
 }).strict();
 export type WithdrawalPolicy = z.infer<typeof WithdrawalPolicySchema>;
 
+export const CompensationTierSchema = z.object({
+  /** Applies when at least this many hours remain before the shift starts. */
+  minHoursBeforeStart: z.number().min(0).max(720),
+  /** Share of the duty amount owed to the doctor when the poster cancels. */
+  percent: z.number().min(0).max(100),
+}).strict();
+export type CompensationTier = z.infer<typeof CompensationTierSchema>;
+
+export const CancellationPolicySchema = z.object({
+  compensationTiers: z.array(CompensationTierSchema).min(1).max(8)
+    .refine(tiers => new Set(tiers.map(t => t.minHoursBeforeStart)).size === tiers.length, 'Duplicate tier')
+    .refine(tiers => tiers.some(t => t.minHoursBeforeStart === 0), 'One tier must start at 0 hours'),
+  /** Time the other side has to answer before staff decide. */
+  responseWindowMinutes: z.number().int().min(10).max(2880),
+  /** The answer window never runs later than this before the shift start. */
+  closeMinutesBeforeStart: z.number().int().min(0).max(1440),
+}).strict();
+export type CancellationPolicy = z.infer<typeof CancellationPolicySchema>;
+
 export const ChannelPolicySchema = z.object({
   maxMessageLength: z.number().int().min(100).max(4000),
   maxVoiceSeconds: z.number().int().min(10).max(600),
@@ -141,6 +160,15 @@ export const BUSINESS_DEFAULTS = {
     ],
     approvalThreshold: { count: 3, windowDays: 30 },
   } as WithdrawalPolicy,
+  cancellation_policy: {
+    compensationTiers: [
+      { minHoursBeforeStart: 24, percent: 0 },
+      { minHoursBeforeStart: 6, percent: 10 },
+      { minHoursBeforeStart: 0, percent: 25 },
+    ],
+    responseWindowMinutes: 120,
+    closeMinutesBeforeStart: 60,
+  } as CancellationPolicy,
   channel_policy: {
     maxMessageLength: 2000,
     maxVoiceSeconds: 120,
@@ -161,6 +189,7 @@ export const BUSINESS_CONFIG_SCHEMAS: Record<BusinessConfigKey, z.AnyZodObject> 
   subscription_policy: SubscriptionPolicySchema,
   last_minute_policy: LastMinutePolicySchema,
   withdrawal_policy: WithdrawalPolicySchema,
+  cancellation_policy: CancellationPolicySchema,
   channel_policy: ChannelPolicySchema,
   ai_policy: AiPolicySchema,
 };

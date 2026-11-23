@@ -23,6 +23,21 @@ const NEXT_ACTIONS = {
   paid: [['refund_sent', 'Refund this order']],
 };
 
+/** Compensation from a booking cancelled by agreement is paid to the doctor separately from the refund. */
+const actionsFor = order => {
+  // Money can still arrive for a last-minute request that was withdrawn unpaid.
+  if (order.status === 'cancelled' && order.type === 'last_minute') return [['payment_received', 'Record late payment (refunds it)']];
+  return [
+    ...(NEXT_ACTIONS[order.status] || []),
+    ...(order.compensationPaise > 0 && !order.compensation && ['refund_due', 'refunded'].includes(order.status) ?
+      [['compensation_sent', 'Record compensation to doctor']] : []),
+  ];
+};
+
+const amountFor = (order, action) => ({
+  payout_sent: order.breakdown?.passThroughPaise, refund_sent: order.refundAmountPaise ?? order.totalPaise, compensation_sent: order.compensationPaise,
+}[action] ?? order.totalPaise);
+
 /** Reference + method form for money that moved outside the app. */
 function recordMoney(order, action, label, onDone) {
   const modal = openModal({ title: label, subtitle: `${order.description} · ${inr(order.totalPaise)}` });
@@ -30,9 +45,10 @@ function recordMoney(order, action, label, onDone) {
   const method = h('select', { class: 'select' }, ['upi', 'bank_transfer', 'cash', 'card', 'other'].map(m => h('option', { value: m }, humanize(m))));
   const err = h('div', { class: 'alert alert-error', hidden: true });
   const submit = h('button', { class: `btn ${action === 'cancel' ? 'btn-danger' : 'btn-primary'}`, type: 'submit' }, 'Save');
-  const amount = action === 'payout_sent' ? order.breakdown?.passThroughPaise : order.totalPaise;
+  const amount = amountFor(order, action);
+  const toDoctor = action === 'payout_sent' || action === 'compensation_sent';
   const form = h('form', { novalidate: true },
-    dl([['Order', order.orderId], ['Type', humanize(order.type)], [action === 'payout_sent' ? 'Pay the doctor' : 'Amount', inr(amount)]]),
+    dl([['Order', order.orderId], ['Type', humanize(order.type)], [toDoctor ? 'Pay the doctor' : 'Amount', inr(amount)]]),
     h('div', { class: 'field section-gap' }, h('label', {}, action === 'cancel' ? 'Reason' : 'Reference'), reference),
     action === 'cancel' ? null : h('div', { class: 'field' }, h('label', {}, 'Method'), method),
     err,
@@ -55,9 +71,7 @@ function recordMoney(order, action, label, onDone) {
 
 function openOrder(order, onDone) {
   const modal = openModal({ title: order.description || 'Payment order', subtitle: order.orderId, wide: true });
-  // Money can still arrive for a last-minute request that was withdrawn unpaid.
-  const actions = order.status === 'cancelled' && order.type === 'last_minute' ?
-    [['payment_received', 'Record late payment (refunds it)']] : NEXT_ACTIONS[order.status] || [];
+  const actions = actionsFor(order);
   modal.body.append(
     dl([
       ['Status', badge(order.status)], ['Type', humanize(order.type)], ['Provider', humanize(order.provider)],
@@ -71,6 +85,9 @@ function openOrder(order, onDone) {
     h('div', { class: 'dl section-gap' }, h('div', { class: 'dl-item' }, h('div', { class: 'dl-label' }, 'Total'), h('div', { class: 'dl-value' }, inr(order.totalPaise)))),
     order.payment ? h('p', { class: 'muted section-gap' }, `Payment: ${order.payment.reference} (${humanize(order.payment.method)}) on ${fmtDateTime(order.payment.atIso)}`) : null,
     order.payout ? h('p', { class: 'muted' }, `Payout: ${order.payout.reference} · ${inr(order.payout.amountPaise)}`) : null,
+    order.compensationPaise > 0 ? h('p', { class: 'muted' }, order.compensation ?
+      `Compensation: ${order.compensation.reference} · ${inr(order.compensation.amountPaise)}` : `Compensation owed to the doctor: ${inr(order.compensationPaise)}`) : null,
+    order.refundAmountPaise != null && !order.refund ? h('p', { class: 'muted' }, `Refund owed: ${inr(order.refundAmountPaise)}`) : null,
     order.refund ? h('p', { class: 'muted' }, `Refund: ${order.refund.reference} · ${inr(order.refund.amountPaise)}`) : null,
   );
   if (actions.length && order.provider === 'manual') {
@@ -103,7 +120,7 @@ export async function renderPayments(root, ctx) {
       { label: 'Total', render: o => h('span', { class: 'mono' }, inr(o.totalPaise)) },
       { label: 'Status', render: o => badge(o.status) },
       { label: 'Created', render: o => fmtRelative(o.createdAt) },
-      { label: '', render: o => (NEXT_ACTIONS[o.status] ? h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => openOrder(o, () => ctx.rerender()) }, 'Open') : null) },
+      { label: '', render: o => (actionsFor(o).length ? h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => openOrder(o, () => ctx.rerender()) }, 'Open') : null) },
     ], data.orders, { onRow: o => openOrder(o, () => ctx.rerender()), emptyTitle: 'No orders here' })));
 }
 
@@ -358,6 +375,35 @@ function withdrawalCard(entry, canEdit, ctx) {
   return card('Last-minute withdrawals', 'Reasons shown to posters and the approval threshold', form);
 }
 
+function cancellationCard(entry, canEdit, ctx) {
+  const { compensationTiers, responseWindowMinutes, closeMinutesBeforeStart } = entry.value;
+  const windowInput = numberInput(responseWindowMinutes, canEdit, 10, 2880);
+  const closeInput = numberInput(closeMinutesBeforeStart, canEdit, 0, 1440);
+  const editor = rowsEditor(compensationTiers, canEdit, tier => {
+    const hours = numberInput(tier.minHoursBeforeStart, canEdit, 0, 720);
+    const percent = numberInput(tier.percent, canEdit, 0, 100);
+    return {
+      node: [h('div', { class: 'field' }, h('label', {}, 'At least (hours before start)'), hours),
+        h('div', { class: 'field' }, h('label', {}, 'Compensation (% of duty amount)'), percent)],
+      read: () => ({ minHoursBeforeStart: Number(hours.value), percent: Number(percent.value) }),
+    };
+  }, () => ({ minHoursBeforeStart: 48, percent: 0 }), 'Add tier');
+  const form = h('form', { novalidate: true },
+    h('div', { class: 'form-grid' },
+      h('div', { class: 'field' }, h('label', {}, 'Time to answer (minutes)'), windowInput),
+      h('div', { class: 'field' }, h('label', {}, 'Answers close (minutes before start)'), closeInput)),
+    h('span', { class: 'hint' }, 'What a cancelling poster owes the doctor. One tier must start at 0 hours.'),
+    editor.node,
+    h('div', { class: 'btn-row end' }, h('button', { class: 'btn btn-primary', type: 'submit', disabled: !canEdit }, 'Save')));
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    saveSettings('cancellation_policy', 'Cancellations', {
+      compensationTiers: editor.read(), responseWindowMinutes: Number(windowInput.value), closeMinutesBeforeStart: Number(closeInput.value),
+    }, ctx);
+  });
+  return card('Booking cancellations', 'Compensation tiers and answer window', form);
+}
+
 export async function renderBusinessSettings(root, ctx) {
   const body = h('div', {}, loading());
   add(root, pageHead('Business Settings', 'Attendance, payments, plans, last-minute service, channels and AI. Validated on the server and audited.'), body);
@@ -372,6 +418,7 @@ export async function renderBusinessSettings(root, ctx) {
       plansCard(business.subscription_policy, canEdit, ctx),
       policyCard('last_minute_policy', business.last_minute_policy, canEdit, ctx),
       withdrawalCard(business.withdrawal_policy, canEdit, ctx),
+      cancellationCard(business.cancellation_policy, canEdit, ctx),
       policyCard('channel_policy', business.channel_policy, canEdit, ctx),
       policyCard('ai_policy', business.ai_policy, canEdit, ctx)),
     h('div', { class: 'section-gap' }, card('Turning modules on', null, h('p', { class: 'muted' },

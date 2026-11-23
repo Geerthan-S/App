@@ -22,7 +22,7 @@ import { renderAudit } from './views/governance.js';
 import { renderStaff, renderSystemHealth, renderNotifications, renderSupport } from './views/platform.js';
 import { renderMasterConfig, renderCouncils, renderFlags } from './views/config.js';
 import { openAccount } from './views/account.js';
-import { renderWithdrawals } from './views/trust.js';
+import { renderCancellations, renderWithdrawals } from './views/trust.js';
 import { renderPayments, renderPlans, renderLastMinute, renderChannelReports, renderBusinessSettings } from './views/business.js';
 
 // ── Sections ──────────────────────────────────────────────
@@ -51,6 +51,7 @@ const NAV = [
     { id: 'payments', label: 'Payments', icon: 'wallet', access: 'admin', render: renderPayments },
     { id: 'plans', label: 'Premium & AI Plans', icon: 'star', access: 'admin', render: renderPlans },
     { id: 'last-minute', label: 'Last-Minute Service', icon: 'zap', access: 'admin', render: renderLastMinute },
+    { id: 'cancellations', label: 'Cancellations', icon: 'calendar', access: 'admin', render: renderCancellations },
     { id: 'withdrawals', label: 'Withdrawals', icon: 'refresh', access: 'admin', render: renderWithdrawals },
     { id: 'channel-reports', label: 'Channel Reports', icon: 'message', access: 'admin', render: renderChannelReports },
   ] },

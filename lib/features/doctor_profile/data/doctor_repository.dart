@@ -99,6 +99,7 @@ class DoctorRepository {
               'basis': terms['basis'] ?? 'per_shift',
               'paymentTiming': terms['expectedPaymentTiming'],
               'organizationId': d['organizationId'] ?? '',
+              'cancellation': d['cancellation'],
               'expiresAt': d['expiresAt'] as String? ?? '',
               'updatedAt': _relTime(d['updatedAt']),
             };

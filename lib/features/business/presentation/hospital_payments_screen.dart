@@ -121,8 +121,15 @@ class OrderCard extends StatelessWidget {
           if (status == 'refund_due')
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text('Refund in progress.', style: AppTypography.bodySmall(AppColors.amber)),
+              child: Text(
+                order['refundAmountPaise'] is num
+                    ? 'Refund of ${formatPaise(order['refundAmountPaise'])} in progress.'
+                    : 'Refund in progress.',
+                style: AppTypography.bodySmall(AppColors.amber),
+              ),
             ),
+          if ((order['compensationPaise'] as num? ?? 0) > 0)
+            Text('Compensation to the doctor: ${formatPaise(order['compensationPaise'])}', style: AppTypography.bodySmall(colors.textSecondary)),
         ],
       ),
     );

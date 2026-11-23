@@ -1,5 +1,5 @@
 /**
- * Trust and safety: last-minute withdrawals. Every decision goes through an
+ * Trust and safety: last-minute withdrawals and booking cancellations. Every decision goes through an
  * audited, server-authorized callable.
  */
 
@@ -81,4 +81,70 @@ export async function renderWithdrawals(root, ctx) {
       { label: 'Refund', render: r => inr(r.refundPaise) },
       { label: 'Withdrawn', render: r => fmtRelative(r.withdrawnAtIso) },
     ], data.reviews, { onRow: r => openReview(r, () => ctx.rerender()), emptyTitle: 'No reviews here' })));
+}
+
+// ── Cancellations ─────────────────────────────────────────
+const CANCELLATION_TABS = [['attention', 'Needs a decision'], ['open', 'Waiting for the other side'], ['closed', 'Closed']];
+const SIDE = { poster: 'Poster', doctor: 'Doctor' };
+
+function openCancellation(request, onDone) {
+  const modal = openModal({ title: `${request.specialtyName || 'Booking'} · ${request.facilityName || ''}`, subtitle: request.requestId, wide: true });
+  const p = request.poster || {};
+  add(modal.body,
+    dl([['Asked by', SIDE[request.requestedBy]], ['Reason', humanize(request.reasonCode)], ['Details', request.details], ['Status', badge(request.status)],
+      ['Doctor', request.doctorName || request.doctorId], ['Poster', p.organizationName], ['Shift', fmtDateTime(request.shift?.startAt)],
+      ['Answer by', fmtDateTime(request.respondBy)], ['Duty amount', inr(request.dutyAmountPaise)], ['Policy compensation', inr(request.policyCompensationPaise)],
+      ['Offered', inr(request.offeredCompensationPaise)], ['Compensation', request.compensationStatus ? humanize(request.compensationStatus) : null],
+      ['Poster cancellations', `${p.cancellationsByPoster ?? 0} of ${p.confirmedBookings ?? 0} bookings`],
+      ['Decision', request.decision ? humanize(request.decision) : null], ['Decision note', request.decisionNote]]),
+    h('h4', {}, 'Timeline'),
+    table([
+      { label: 'When', render: t => fmtDateTime(t.atIso) },
+      { label: 'Who', render: t => humanize(t.actor) },
+      { label: 'What', render: t => cellMain(humanize(t.action), t.note) },
+    ], request.timeline ?? []));
+  if (!['open', 'declined', 'escalated'].includes(request.status)) return;
+  const decide = (decision, label, danger) => {
+    const note = h('textarea', { class: 'textarea', maxlength: 500, placeholder: 'Shown to both sides' });
+    actionDialog({
+      title: label, reason: false, notes: false, confirmLabel: label, danger,
+      message: decision === 'keep_booking' ? 'The booking stands and both sides are told.' :
+        'The seat, the doctor’s calendar and shared contacts are released, and any payment moves to refund.',
+      extra: h('div', { class: 'field section-gap' }, h('label', {}, 'Note'), note),
+      onConfirm: () => invoke('resolveCancellationRequest', { requestId: request.requestId, decision, note: note.value.trim() }),
+    }).then(ok => { if (ok) { modal.close(); toast('Decided and recorded.'); onDone(); } });
+  };
+  modal.showFoot(
+    h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => decide('keep_booking', 'Keep the booking', false) }, 'Keep booking'),
+    h('button', { class: 'btn btn-danger', type: 'button', onclick: () => decide('cancel_without_fee', 'Cancel without a fee', true) }, 'Cancel without fee'),
+    h('button', { class: 'btn btn-primary', type: 'button', onclick: () => decide('cancel_with_policy_fee', 'Cancel with the policy fee', false) },
+      `Cancel with ${inr(request.policyCompensationPaise)}`));
+}
+
+function cancelDirectly(onDone) {
+  const id = h('input', { class: 'input', placeholder: 'Assignment ID', spellcheck: false, autocomplete: 'off' });
+  actionDialog({
+    title: 'Cancel a booking directly', danger: true, notes: false, confirmLabel: 'Cancel booking', reasonPlaceholder: 'e.g. SAFETY',
+    message: 'Ends an offer or a confirmed booking at once, without either side agreeing. Any payment is refunded in full.',
+    extra: h('div', { class: 'field section-gap' }, h('label', {}, 'Booking'), id),
+    onConfirm: ({ reasonCode }) => invoke('staffCancelAssignment', { assignmentId: id.value.trim(), reason: reasonCode }),
+  }).then(ok => { if (ok) { toast('Booking cancelled.'); onDone(); } });
+}
+
+export async function renderCancellations(root, ctx) {
+  const tab = ctx.state?.cancellationTab || 'attention';
+  const data = await invoke('listCancellationRequests', { tab });
+  add(root,
+    pageHead('Cancellations', 'Requests to cancel a confirmed booking. Staff decide when the other side declines or does not answer.',
+      h('div', { class: 'btn-row' }, refreshButton(ctx),
+        h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => cancelDirectly(() => ctx.rerender()) }, icon('x'), 'Cancel a booking'))),
+    h('div', { class: 'section-gap' }, tabs(CANCELLATION_TABS.map(([value, label]) => ({ value, label })), tab,
+      value => { ctx.state.cancellationTab = value; ctx.rerender(); })),
+    card(null, null, table([
+      { label: 'Booking', render: r => cellMain(`${r.specialtyName || 'Duty'} · ${r.facilityName || ''}`, r.doctorName) },
+      { label: 'Asked by', render: r => cellMain(SIDE[r.requestedBy], humanize(r.reasonCode)) },
+      { label: 'Compensation', render: r => cellMain(inr(r.offeredCompensationPaise), `policy ${inr(r.policyCompensationPaise)}`) },
+      { label: 'Shift', render: r => fmtRelative(r.shift?.startAt) },
+      { label: 'Status', render: r => badge(r.status) },
+    ], data.requests, { onRow: r => openCancellation(r, () => ctx.rerender()), emptyTitle: 'Nothing here' })));
 }

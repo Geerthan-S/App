@@ -35,7 +35,7 @@ export { createDuty, publishDuty } from './duties/dutyFunctions';
 export { applyToDuty, shortlistApplication } from './applications/applicationFunctions';
 
 // Assignments, Selection & Contact Privacy
-export { atomicSelectDoctor, confirmAssignment, getAssignmentContact, completeAssignment, cancelAssignment } from './assignments/assignmentFunctions';
+export { atomicSelectDoctor, confirmAssignment, getAssignmentContact, completeAssignment, cancelAssignment, staffCancelAssignment } from './assignments/assignmentFunctions';
 export { expireAssignmentOffers } from './assignments/offerExpiryWorker';
 
 // Verification Engine
@@ -118,7 +118,12 @@ export {
 } from './channels/channelFunctions';
 export { askAssistant, getAssistantStatus } from './ai/aiFunctions';
 
-// Trust and safety phase (docs/business/): withdrawals of last-minute requests.
+// Trust and safety phase (docs/business/). Withdrawals of last-minute requests.
 export {
   withdrawLastMinuteRequest, checkWithdrawalReposts, decideLastMinuteApproval, listWithdrawalReviews, decideWithdrawalReview,
 } from './lastMinute/withdrawalFunctions';
+
+// Mutual cancellation of confirmed bookings.
+export {
+  requestAssignmentCancellation, respondToCancellation, expireCancellationRequests, resolveCancellationRequest, listCancellationRequests,
+} from './cancellations/cancellationFunctions';

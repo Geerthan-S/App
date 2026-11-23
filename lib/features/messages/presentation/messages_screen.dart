@@ -12,7 +12,9 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../doctor_profile/data/doctor_repository.dart';
 import '../../../core/errors/error_envelope.dart';
 import '../../chat/presentation/chats_screen.dart' show ChatButton;
+import '../../business/data/cancellation_repository.dart' show BookingSide;
 import '../../business/presentation/attendance_scanner_screen.dart';
+import '../../business/presentation/booking_cancellation.dart';
 
 class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
@@ -634,6 +636,16 @@ class _AssignmentTileState extends State<_AssignmentTile> {
                   label: 'View hospital contact',
                   icon: Icons.call_outlined,
                   onPressed: _showContact,
+                ),
+              ),
+              _ActionIndent(
+                child: BookingCancellation(
+                  assignmentId: widget.assignment['assignmentId'] as String,
+                  status: status,
+                  cancellation: widget.assignment['cancellation'] as Map?,
+                  start: start,
+                  amount: widget.assignment['amount'] as num? ?? 0,
+                  side: BookingSide.doctor,
                 ),
               ),
             ],

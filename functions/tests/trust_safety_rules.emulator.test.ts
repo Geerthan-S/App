@@ -1,7 +1,7 @@
 /** Firestore rules for the trust and safety phase, against the emulator. */
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { assertFails, initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { assertFails, assertSucceeds, initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
 
 const runWithEmulator = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
 
@@ -24,6 +24,7 @@ runWithEmulator('trust and safety rules', () => {
       await db.doc('organizations/o1/staffNotes/n1').set({ text: 'private' });
       await db.doc('withdrawalReviews/w1').set({ organizationId: 'o1', requestedBy: 'staff1' });
       await db.doc('posterStats/o1').set({ withdrawals: 2 });
+      await db.doc('cancellationRequests/c1').set({ doctorId: 'doc1', organizationId: 'o1', status: 'open' });
       await db.doc('lastMinuteAlerts/d1').set({ doctorIds: ['doc1'] });
     });
   });
@@ -40,5 +41,13 @@ runWithEmulator('trust and safety rules', () => {
       await assertFails(as(uid).doc('organizations/o1/staffNotes/n1').get());
     }
     await assertFails(as('staff1').doc('posterStats/o1').set({ withdrawals: 0 }));
+  });
+
+  test('a cancellation request is visible to its two sides and staff, and never written by clients', async () => {
+    await assertSucceeds(as('doc1').doc('cancellationRequests/c1').get());
+    await assertSucceeds(as('staff1').doc('cancellationRequests/c1').get());
+    await assertSucceeds(as('admin1', { isSupportAdmin: true }).doc('cancellationRequests/c1').get());
+    await assertFails(as('doc2').doc('cancellationRequests/c1').get());
+    await assertFails(as('doc1').doc('cancellationRequests/c1').update({ status: 'accepted' }));
   });
 });

@@ -14,6 +14,8 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../data/business_repository.dart';
+import '../data/cancellation_repository.dart' show BookingSide;
+import 'booking_cancellation.dart';
 import 'hospital_payments_screen.dart';
 
 class HospitalShiftsSection extends StatelessWidget {
@@ -159,6 +161,14 @@ class _ShiftCard extends StatelessWidget {
                       child: const Text('Mark complete'),
                     ),
                 ],
+              ),
+              BookingCancellation(
+                assignmentId: assignmentId,
+                status: status,
+                cancellation: shift['cancellation'] as Map?,
+                start: start,
+                amount: terms['amount'] as num? ?? 0,
+                side: BookingSide.poster,
               ),
             ],
           );

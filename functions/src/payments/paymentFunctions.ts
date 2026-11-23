@@ -28,7 +28,7 @@ import { MoneyRecord, OrderStatus, orderRef, stageOrder, transitionOrder } from 
 
 const RecordSchema = z.object({
   orderId: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/),
-  action: z.enum(['payment_received', 'payout_sent', 'refund_sent', 'cancel']),
+  action: z.enum(['payment_received', 'payout_sent', 'refund_sent', 'compensation_sent', 'cancel']),
   reference: z.string().trim().min(2).max(120),
   method: z.enum(['upi', 'bank_transfer', 'cash', 'card', 'other']).default('upi'),
 });
@@ -37,6 +37,7 @@ const ALLOWED_FROM: Record<string, OrderStatus[]> = {
   payment_received: ['awaiting_payment'],
   payout_sent: ['payout_due'],
   refund_sent: ['refund_due', 'paid'],
+  compensation_sent: ['refund_due', 'refunded'],
   cancel: ['awaiting_payment'],
 };
 
@@ -61,6 +62,9 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
     const lateMoney = action === 'payment_received' && order.type === 'last_minute' && order.status === 'cancelled';
     if (!ALLOWED_FROM[action].includes(order.status) && !lateMoney) {
       throw new DomainError('INVALID_STATE_TRANSITION', `Cannot record ${action} on an order that is ${order.status}`, correlationId);
+    }
+    if (action === 'compensation_sent' && (!(order.compensationPaise > 0) || order.compensation)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'No compensation is owed on this order', correlationId);
     }
 
     // Effect reads happen before any write.
@@ -116,6 +120,13 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
         }
         break;
       }
+      case 'compensation_sent':
+        // Separate from the refund, so either can be recorded first; the order status follows the refund.
+        to = order.status;
+        transitionOrder(tx, orderId, to, {
+          kind: 'compensation_sent', amountPaise: order.compensationPaise, actorId: staffUid, details: { reference, method, doctorId: order.doctorId ?? null },
+        }, { compensation: { ...record, amountPaise: order.compensationPaise } });
+        break;
       default:
         to = 'cancelled';
         transitionOrder(tx, orderId, to, { kind: 'order_cancelled', amountPaise: 0, actorId: staffUid, details: { reference } });
@@ -126,9 +137,10 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
         payment_received: ['Payment received', `We received ${order.description ? `your payment for ${order.description}` : 'your payment'}.`],
         payout_sent: ['Payout sent', 'Your duty payment has been sent.'],
         refund_sent: ['Refund sent', `Your refund for ${order.description ?? 'your order'} has been sent.`],
+        compensation_sent: ['Compensation sent', 'Your compensation for a cancelled booking has been sent.'],
         cancel: ['Order cancelled', `${order.description ?? 'Your order'} was cancelled.`],
       }[action];
-      const payoutToDoctor = action === 'payout_sent' && order.doctorId;
+      const payoutToDoctor = (action === 'payout_sent' || action === 'compensation_sent') && order.doctorId;
       enqueueNotification(tx, {
         dedupeKey: `payment_${action}_${orderId}`,
         eventType: `payment.${action}`,
@@ -170,6 +182,7 @@ export const listPaymentOrders = domainCall('listPaymentOrders', async (request:
       orderId: d.id, type: o.type, status: o.status, description: o.description, totalPaise: o.totalPaise,
       breakdown: o.breakdown, payerUid: o.payerUid, organizationId: o.organizationId, doctorId: o.doctorId,
       provider: o.provider, payment: o.payment, payout: o.payout, refund: o.refund,
+      refundAmountPaise: o.refundAmountPaise ?? null, compensationPaise: o.compensationPaise ?? null, compensation: o.compensation ?? null,
       createdAt: o.createdAt?.toDate?.().toISOString() ?? null,
     };
   });

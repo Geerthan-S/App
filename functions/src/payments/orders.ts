@@ -10,6 +10,9 @@
  *   awaiting_payment → paid                               (subscriptions, confirmation service)
  *   paid / payout_due → refund_due → refunded
  *   awaiting_payment → cancelled
+ *
+ * A booking cancelled by agreement refunds `refundAmountPaise` to the poster and
+ * owes `compensationPaise` to the doctor; staff record the two payments separately.
  */
 
 import type { DocumentData, Transaction } from 'firebase-admin/firestore';
@@ -20,7 +23,9 @@ import type { ChargeBreakdown } from './charges';
 
 export type OrderType = 'duty_booking' | 'subscription' | 'last_minute';
 export type OrderStatus = 'awaiting_payment' | 'paid' | 'payout_due' | 'paid_out' | 'refund_due' | 'refunded' | 'cancelled';
-export type LedgerKind = 'order_created' | 'payment_received' | 'payout_sent' | 'refund_sent' | 'order_cancelled' | 'refund_due' | 'payout_due';
+export type LedgerKind =
+  | 'order_created' | 'payment_received' | 'payout_sent' | 'refund_sent' | 'order_cancelled' | 'refund_due' | 'payout_due'
+  | 'compensation_due' | 'compensation_sent';
 
 export const orderRef = (orderId: string) => db().collection('paymentOrders').doc(orderId);
 
@@ -59,6 +64,7 @@ export const stageOrder = (writer: StagedWriter, order: NewOrder, policy: Paymen
     payment: null,
     payout: null,
     refund: null,
+    compensation: null,
     createdAt: nowTimestamp(),
     updatedAt: nowTimestamp(),
   });
