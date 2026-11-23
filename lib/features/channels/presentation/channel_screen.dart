@@ -1,28 +1,32 @@
-// One channel: live messages, text composer, voice notes and images (when the
-// media switch is on), report / remove, invite code for owners, leave.
+// One chat, a channel or a direct thread: live messages, replies, reactions,
+// forwarding, pins, search, voice notes, images and PDFs (when the media switch
+// is on), mute, block, report and group admin.
 
 import 'dart:async';
 import 'dart:io';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:record/record.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/widgets/state_views.dart';
-import '../../../core/widgets/ui_kit.dart';
 import '../../business/data/business_repository.dart';
 import '../data/channel_repository.dart';
+import '../domain/chat_models.dart';
+import 'chat_sheets.dart';
+import 'message_bubble.dart';
 
 class ChannelScreen extends StatefulWidget {
-  final String channelId;
+  final ChatRef chat;
   final String name;
 
-  const ChannelScreen({super.key, required this.channelId, required this.name});
+  const ChannelScreen({super.key, required this.chat, required this.name});
 
   @override
   State<ChannelScreen> createState() => _ChannelScreenState();
@@ -31,55 +35,122 @@ class ChannelScreen extends StatefulWidget {
 class _ChannelScreenState extends State<ChannelScreen> {
   final _text = TextEditingController();
   final _recorder = AudioRecorder();
+  late final _chatStream = ChannelRepository.watchChat(widget.chat);
+  late final _messageStream = ChannelRepository.watchMessages(widget.chat);
+  late final _memberStream = ChannelRepository.watchMyMember(widget.chat);
+  Stream<Map<String, dynamic>?>? _otherMemberStream;
+  StreamSubscription<List<Map<String, dynamic>>>? _readSub;
+  String? _lastReadMessageId;
+  Map<String, dynamic>? _replyTo;
   bool _sending = false;
   bool _recording = false;
   DateTime? _recordStart;
   bool _mediaOn = false;
+  int _deleteMinutes = 60;
+
+  ChatRef get _chat => widget.chat;
+  String? get _me => ChannelRepository.uid;
+
+  /// Thread ids are the two user ids, sorted and joined.
+  String? get _otherUid {
+    if (!_chat.isDirect || _me == null) return null;
+    final id = _chat.id;
+    return id.startsWith('${_me}_') ? id.substring(_me!.length + 1) : id.substring(0, id.length - _me!.length - 1);
+  }
 
   @override
   void initState() {
     super.initState();
+    if (_otherUid != null) _otherMemberStream = ChannelRepository.watchMember(_chat, _otherUid!);
     BusinessFeatures.load().then((f) {
-      if (mounted) setState(() => _mediaOn = BusinessFeatures.isOn(f, 'channels_media_enabled'));
+      if (!mounted) return;
+      setState(() {
+        _mediaOn = BusinessFeatures.isOn(f, 'channels_media_enabled');
+        _deleteMinutes = ((f['channels'] as Map?)?['deleteForEveryoneMinutes'] as num? ?? 60).toInt();
+      });
     });
+    // Being on this screen means having read what arrives.
+    _readSub = ChannelRepository.watchMessages(_chat).listen((messages) {
+      final last = messages.isEmpty ? null : messages.last['messageId'] as String;
+      if (last == null || last == _lastReadMessageId) return;
+      _lastReadMessageId = last;
+      ChannelRepository.markRead(_chat).catchError((Object _) {});
+    }, onError: (_) {});
   }
 
   @override
   void dispose() {
+    _readSub?.cancel();
     _recorder.dispose();
+    _text.dispose();
     super.dispose();
   }
 
-  void _snack(String m, {bool error = false}) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: error ? AppColors.rose : null, content: Text(m)));
+  void _snack(String m, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: error ? AppColors.rose : null, content: Text(m)));
+  }
 
-  Future<void> _run(Future<void> Function() action) async {
+  /// Runs a server action; returns false (after telling the user) when it fails.
+  Future<bool> _run(Future<void> Function() action, {String failure = 'Could not send. Check your connection.'}) async {
     setState(() => _sending = true);
     try {
       await action();
+      return true;
     } on FirebaseFunctionsException catch (e) {
-      _snack(e.message ?? 'Could not send.', error: true);
+      _snack(e.message ?? failure, error: true);
     } catch (_) {
-      _snack('Could not send. Check your connection.', error: true);
+      _snack(failure, error: true);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+    return false;
   }
+
+  String? get _replyId => _replyTo?['messageId'] as String?;
 
   Future<void> _sendText() async {
     final text = _text.text.trim();
     if (text.isEmpty) return;
-    await _run(() async {
-      await ChannelRepository.sendText(widget.channelId, text);
+    if (await _run(() => ChannelRepository.sendText(_chat, text, replyToId: _replyId)) && mounted) {
       _text.clear();
-    });
+      setState(() => _replyTo = null);
+    }
   }
 
-  Future<void> _pickImage() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 1600);
-    if (picked == null) return;
-    await _run(() => ChannelRepository.sendMedia(widget.channelId, file: File(picked.path), voice: false, caption: _text.text.trim()));
-    _text.clear();
+  Future<void> _sendFile(File file, String type, {int? seconds, String? fileName}) async {
+    final caption = type == 'voice' ? '' : _text.text.trim();
+    final sent = await _run(() => ChannelRepository.sendMedia(_chat,
+        file: file, type: type, durationSeconds: seconds, caption: caption, fileName: fileName, replyToId: _replyId));
+    if (sent && mounted) {
+      if (type != 'voice') _text.clear();
+      setState(() => _replyTo = null);
+    }
+  }
+
+  Future<void> _attach() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.image_outlined), title: const Text('Image'), onTap: () => Navigator.pop(ctx, 'image')),
+          ListTile(leading: const Icon(Icons.picture_as_pdf_outlined), title: const Text('PDF document (up to 10 MB)'), onTap: () => Navigator.pop(ctx, 'document')),
+        ]),
+      ),
+    );
+    if (choice == 'image') {
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 1600);
+      if (picked != null) await _sendFile(File(picked.path), 'image');
+    } else if (choice == 'document') {
+      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
+      final file = picked?.files.singleOrNull;
+      if (file?.path == null) return;
+      if (file!.size > 10 * 1024 * 1024) {
+        _snack('Choose a PDF up to 10 MB.', error: true);
+        return;
+      }
+      await _sendFile(File(file.path!), 'document', fileName: file.name);
+    }
   }
 
   Future<void> _toggleRecording() async {
@@ -88,7 +159,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
       final seconds = DateTime.now().difference(_recordStart!).inSeconds;
       setState(() => _recording = false);
       if (path == null || seconds < 1) return;
-      await _run(() => ChannelRepository.sendMedia(widget.channelId, file: File(path), voice: true, durationSeconds: seconds));
+      await _sendFile(File(path), 'voice', seconds: seconds);
       return;
     }
     if (!await _recorder.hasPermission()) {
@@ -103,65 +174,151 @@ class _ChannelScreenState extends State<ChannelScreen> {
     });
   }
 
-  Future<void> _messageActions(Map<String, dynamic> m, bool canModerate) async {
-    final mine = m['senderId'] == ChannelRepository.uid;
+  Future<void> _react(Map<String, dynamic> m, String emoji) => _run(
+        () => ChannelRepository.react(_chat, m['messageId'] as String, myReaction(m, _me) == emoji ? null : emoji),
+        failure: 'Could not react.',
+      );
+
+  Future<void> _messageActions(Map<String, dynamic> m, bool canModerate, List<String> pinnedIds) async {
+    final mine = m['senderId'] == _me;
+    final messageId = m['messageId'] as String;
+    final pinned = pinnedIds.contains(messageId);
+    final sentAt = (m['createdAtMs'] as num?)?.toInt();
+    final inWindow = sentAt != null && DateTime.now().millisecondsSinceEpoch - sentAt <= _deleteMinutes * 60000;
     final choice = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if ((m['text'] as String? ?? '').isNotEmpty)
-            ListTile(leading: const Icon(Icons.copy), title: const Text('Copy'), onTap: () => Navigator.pop(ctx, 'copy')),
-          if (mine || canModerate)
-            ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Remove message'), onTap: () => Navigator.pop(ctx, 'delete')),
-          if (!mine)
-            ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Report to HealthForce'), onTap: () => Navigator.pop(ctx, 'report')),
-        ]),
-      ),
+      isScrollControlled: true,
+      builder: (ctx) {
+        ListTile item(String value, IconData icon, String label) =>
+            ListTile(leading: Icon(icon), title: Text(label), onTap: () => Navigator.pop(ctx, value));
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (final emoji in chatReactions)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                        onTap: () => Navigator.pop(ctx, 'react:$emoji'),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: myReaction(m, _me) == emoji ? ctx.appColors.accentSoft : null,
+                          ),
+                          child: Text(emoji, style: const TextStyle(fontSize: 26)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              item('reply', Icons.reply, 'Reply'),
+              item('forward', Icons.shortcut, 'Forward'),
+              if ((m['text'] as String? ?? '').isNotEmpty) item('copy', Icons.copy, 'Copy'),
+              if (canModerate) item('pin', pinned ? Icons.push_pin : Icons.push_pin_outlined, pinned ? 'Unpin' : 'Pin'),
+              if (mine && !_chat.isDirect) item('seen', Icons.done_all, 'Seen by'),
+              if (!mine && !_chat.isDirect) item('direct', Icons.chat_bubble_outline, 'Message privately'),
+              item('deleteMe', Icons.delete_outline, 'Delete for me'),
+              if (canModerate || (mine && inWindow)) item('deleteAll', Icons.delete_forever_outlined, 'Delete for everyone'),
+              if (!mine) item('report', Icons.flag_outlined, 'Report to HealthForce'),
+            ]),
+          ),
+        );
+      },
     );
     if (!mounted || choice == null) return;
-    if (choice == 'copy') {
-      await Clipboard.setData(ClipboardData(text: m['text'] as String));
-    } else if (choice == 'delete') {
-      await _run(() => ChannelRepository.deleteMessage(widget.channelId, m['messageId'] as String));
-    } else if (choice == 'report') {
-      final reason = await showDialog<String>(
-        context: context,
-        builder: (ctx) => SimpleDialog(title: const Text('Why are you reporting this?'), children: [
-          for (final r in const [
-            ['spam', 'Spam or advertising'],
-            ['abuse', 'Abusive or harassing'],
-            ['patient_privacy', 'Shares identifiable patient details'],
-            ['misinformation', 'Dangerous medical misinformation'],
-            ['other', 'Something else'],
-          ])
-            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, r[0]), child: Text(r[1])),
-        ]),
-      );
-      if (reason == null) return;
-      await _run(() => ChannelRepository.report(widget.channelId, m['messageId'] as String, reason));
-      _snack('Reported. Our moderators will review it.');
+    if (choice.startsWith('react:')) {
+      await _react(m, choice.substring(6));
+      return;
+    }
+    switch (choice) {
+      case 'reply':
+        setState(() => _replyTo = m);
+      case 'forward':
+        final targets = await ForwardSheet.show(context);
+        if (targets == null || targets.isEmpty) return;
+        if (await _run(() => ChannelRepository.forward(_chat, messageId, targets), failure: 'Could not forward.')) {
+          _snack('Forwarded to ${targets.length} ${targets.length == 1 ? 'chat' : 'chats'}.');
+        }
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: m['text'] as String));
+      case 'pin':
+        await _run(() => ChannelRepository.pin(_chat.id, messageId, pinned: !pinned), failure: 'Could not change the pin.');
+      case 'seen':
+        final members = await ChannelRepository.members(_chat);
+        if (mounted) _snack('Seen by ${seenBy(m, members)} of ${members.length - 1}');
+      case 'direct':
+        await openDirectChat(context, m['senderId'] as String, m['senderName'] as String? ?? 'Doctor');
+      case 'deleteMe':
+        await _run(() => ChannelRepository.deleteMessage(_chat, messageId, forEveryone: false), failure: 'Could not delete.');
+      case 'deleteAll':
+        await _run(() => ChannelRepository.deleteMessage(_chat, messageId, forEveryone: true), failure: 'Could not delete.');
+      case 'report':
+        final reason = await showDialog<String>(
+          context: context,
+          builder: (ctx) => SimpleDialog(title: const Text('Why are you reporting this?'), children: [
+            for (final r in const [
+              ['spam', 'Spam or advertising'],
+              ['abuse', 'Abusive or harassing'],
+              ['patient_privacy', 'Shares identifiable patient details'],
+              ['misinformation', 'Dangerous medical misinformation'],
+              ['other', 'Something else'],
+            ])
+              SimpleDialogOption(onPressed: () => Navigator.pop(ctx, r[0]), child: Text(r[1])),
+          ]),
+        );
+        if (reason == null) return;
+        if (await _run(() => ChannelRepository.report(_chat, messageId, reason), failure: 'Could not report.')) {
+          _snack('Reported. Our moderators will see this message.');
+        }
     }
   }
 
-  Future<void> _menu(String action, Map<String, dynamic>? membership) async {
-    if (action == 'invite') {
-      final code = await ChannelRepository.inviteCode(widget.channelId);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Invite code'),
-          content: SelectableText(code ?? 'This channel is public: anyone can find and join it.', style: AppTypography.headingSmall(ctx.appColors.textPrimary)),
-          actions: [
-            if (code != null)
-              TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: code)), child: const Text('Copy')),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-          ],
-        ),
-      );
-    } else if (action == 'leave') {
-      await _run(() => ChannelRepository.leave(widget.channelId));
-      if (mounted) Navigator.of(context).pop();
+  Future<void> _menu(String action, Map<String, dynamic>? chat, String? role) async {
+    switch (action) {
+      case 'invite':
+        final code = await ChannelRepository.inviteCode(_chat.id);
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Invite code'),
+            content: SelectableText(code ?? 'This channel is public: anyone can find and join it.', style: AppTypography.headingSmall(ctx.appColors.textPrimary)),
+            actions: [
+              if (code != null)
+                TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: code)), child: const Text('Copy')),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ],
+          ),
+        );
+      case 'search':
+        await SearchMessagesSheet.show(context, _chat);
+      case 'members':
+        await MembersSheet.show(context, channelId: _chat.id, myRole: role ?? 'member');
+      case 'edit':
+        await EditChannelSheet.show(context, channelId: _chat.id, channel: chat ?? const {});
+      case 'mute':
+        await showMuteSheet(context, _chat);
+      case 'block':
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Block this doctor?'),
+            content: const Text('The chat is hidden and neither of you can message the other. They are not told. Unblock in Community › Blocked.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Block')),
+            ],
+          ),
+        );
+        if (ok == true && await _run(() => ChannelRepository.setBlocked(_otherUid!, blocked: true), failure: 'Could not block.') && mounted) {
+          Navigator.of(context).pop();
+        }
+      case 'leave':
+        if (await _run(() => ChannelRepository.leave(_chat.id), failure: 'Could not leave.') && mounted) Navigator.of(context).pop();
     }
   }
 
@@ -169,239 +326,159 @@ class _ChannelScreenState extends State<ChannelScreen> {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return StreamBuilder<Map<String, dynamic>?>(
-      stream: ChannelRepository.watchMyMembership(widget.channelId),
-      builder: (context, memberSnap) {
-        final membership = memberSnap.data;
-        final role = membership?['role'] as String?;
-        final canModerate = role == 'owner' || role == 'moderator';
-        return Scaffold(
-          backgroundColor: colors.bg,
-          appBar: AppBar(
-            title: StreamBuilder<Map<String, dynamic>?>(
-              stream: ChannelRepository.watchChannel(widget.channelId),
-              builder: (context, snap) => Column(
+      stream: _chatStream,
+      builder: (context, chatSnap) => StreamBuilder<Map<String, dynamic>?>(
+        stream: _memberStream,
+        builder: (context, memberSnap) {
+          final chat = chatSnap.data;
+          final membership = memberSnap.data;
+          final role = membership?['role'] as String?;
+          final canModerate = !_chat.isDirect && (role == 'owner' || role == 'moderator');
+          final canRead = _chat.isDirect || membership != null;
+          final pinnedIds = List<String>.from(chat?['pinnedMessageIds'] as List? ?? const []);
+          final names = chat?['names'] as Map? ?? const {};
+          final specialties = chat?['specialties'] as Map? ?? const {};
+          final title = (_chat.isDirect ? names[_otherUid] : chat?['name']) as String? ?? widget.name;
+          final members = chat == null ? null : '${chat['memberCount']} members';
+          final subtitle = _chat.isDirect ? specialties[_otherUid] as String? : members;
+          return Scaffold(
+            backgroundColor: colors.bg,
+            appBar: AppBar(
+              title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(snap.data?['name'] as String? ?? widget.name),
-                  if (snap.data != null)
-                    Text('${snap.data!['memberCount']} members', style: AppTypography.bodySmall(colors.textMuted)),
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (subtitle != null) Text(subtitle, style: AppTypography.bodySmall(colors.textMuted)),
                 ],
               ),
-            ),
-            actions: [
-              if (membership != null)
-                PopupMenuButton<String>(
-                  onSelected: (a) => _menu(a, membership),
-                  itemBuilder: (_) => [
-                    if (canModerate) const PopupMenuItem(value: 'invite', child: Text('Invite code')),
-                    if (role != 'owner') const PopupMenuItem(value: 'leave', child: Text('Leave channel')),
-                  ],
-                ),
-            ],
-          ),
-          body: Column(
-            children: [
-              Expanded(
-                child: membership == null && memberSnap.connectionState != ConnectionState.waiting
-                    ? const EmptyStateView(icon: Icons.lock_outline, title: 'Join to read', description: 'Join this channel from Community to see messages.')
-                    : StreamBuilder<List<Map<String, dynamic>>>(
-                        stream: ChannelRepository.watchMessages(widget.channelId),
-                        builder: (context, snap) {
-                          final messages = (snap.data ?? const []).reversed.toList();
-                          if (snap.connectionState == ConnectionState.waiting) return const LoadingView();
-                          if (messages.isEmpty) {
-                            return const EmptyStateView(icon: Icons.forum_outlined, title: 'No messages yet', description: 'Start the conversation.');
-                          }
-                          return ListView.builder(
-                            reverse: true,
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            itemCount: messages.length,
-                            itemBuilder: (context, i) => _MessageBubble(
-                              message: messages[i],
-                              mine: messages[i]['senderId'] == ChannelRepository.uid,
-                              onLongPress: () => _messageActions(messages[i], canModerate),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-              if (membership != null)
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs, AppSpacing.sm, AppSpacing.xs),
-                    child: Row(
-                      children: [
-                        if (_mediaOn)
-                          IconButton(tooltip: 'Send image', icon: const Icon(Icons.image_outlined), onPressed: _sending || _recording ? null : _pickImage),
-                        Expanded(
-                          child: _recording
-                              ? Text('Recording… tap the mic to send', style: AppTypography.bodyMedium(AppColors.rose))
-                              : TextField(
-                                  controller: _text,
-                                  minLines: 1,
-                                  maxLines: 5,
-                                  textCapitalization: TextCapitalization.sentences,
-                                  decoration: const InputDecoration(hintText: 'Message'),
-                                ),
-                        ),
-                        if (_mediaOn)
-                          IconButton(
-                            tooltip: _recording ? 'Send voice note' : 'Record voice note',
-                            icon: Icon(_recording ? Icons.stop_circle_outlined : Icons.mic_none, color: _recording ? AppColors.rose : null),
-                            onPressed: _sending ? null : _toggleRecording,
-                          ),
-                        IconButton(
-                          tooltip: 'Send',
-                          icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
-                          onPressed: _sending || _recording ? null : _sendText,
-                        ),
-                      ],
-                    ),
+              actions: [
+                if (canRead)
+                  PopupMenuButton<String>(
+                    onSelected: (a) => _menu(a, chat, role),
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(value: 'search', child: Text('Search messages')),
+                      const PopupMenuItem(value: 'mute', child: Text('Mute notifications')),
+                      if (!_chat.isDirect) const PopupMenuItem(value: 'members', child: Text('Members')),
+                      if (canModerate) const PopupMenuItem(value: 'edit', child: Text('Edit channel')),
+                      if (canModerate) const PopupMenuItem(value: 'invite', child: Text('Invite code')),
+                      if (_chat.isDirect) const PopupMenuItem(value: 'block', child: Text('Block')),
+                      if (!_chat.isDirect && role != 'owner') const PopupMenuItem(value: 'leave', child: Text('Leave channel')),
+                    ],
                   ),
+              ],
+            ),
+            body: Column(
+              children: [
+                if (pinnedIds.isNotEmpty && canRead) PinnedBar(chat: _chat, messageIds: pinnedIds),
+                Expanded(
+                  child: !canRead && memberSnap.connectionState != ConnectionState.waiting
+                      ? const EmptyStateView(icon: Icons.lock_outline, title: 'Join to read', description: 'Join this channel from Community to see messages.')
+                      : StreamBuilder<Map<String, dynamic>?>(
+                          stream: _otherMemberStream,
+                          builder: (context, otherSnap) => StreamBuilder<List<Map<String, dynamic>>>(
+                            stream: _messageStream,
+                            builder: (context, snap) {
+                              final messages = visibleMessages(snap.data ?? const [], _me).reversed.toList();
+                              if (snap.connectionState == ConnectionState.waiting) return const LoadingView();
+                              if (messages.isEmpty) {
+                                return const EmptyStateView(icon: Icons.forum_outlined, title: 'No messages yet', description: 'Start the conversation.');
+                              }
+                              return ListView.builder(
+                                reverse: true,
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                itemCount: messages.length,
+                                itemBuilder: (context, i) {
+                                  final m = messages[i];
+                                  return MessageBubble(
+                                    key: ValueKey(m['messageId']),
+                                    message: m,
+                                    mine: m['senderId'] == _me,
+                                    myUid: _me,
+                                    showSender: !_chat.isDirect,
+                                    read: _chat.isDirect ? isReadBy(m, otherSnap.data) : null,
+                                    onLongPress: () => _messageActions(m, canModerate, pinnedIds),
+                                    onTapReactions: () => _messageActions(m, canModerate, pinnedIds),
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ),
                 ),
-            ],
-          ),
-        );
-      },
+                if (canRead) _composer(colors),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
-}
 
-class _MessageBubble extends StatelessWidget {
-  final Map<String, dynamic> message;
-  final bool mine;
-  final VoidCallback onLongPress;
-
-  const _MessageBubble({required this.message, required this.mine, required this.onLongPress});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final deleted = message['deleted'] == true;
-    final media = message['media'] as Map?;
-    final type = message['type'] as String? ?? 'text';
-    final at = (message['createdAt'] as dynamic)?.toDate() as DateTime?;
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: GestureDetector(
-        onLongPress: deleted ? null : onLongPress,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-          decoration: BoxDecoration(
-            color: mine ? colors.accentSoft : colors.surface,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!mine)
-                Text(
-                  [message['senderName'], message['senderSpecialty']].whereType<String>().join(' · '),
-                  style: AppTypography.bodySmall(colors.textMuted).copyWith(fontWeight: FontWeight.w600),
+  Widget _composer(AppColorsExtension colors) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xs, AppSpacing.sm, AppSpacing.xs),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_replyTo != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: ReplyQuote(
+                      name: _replyTo!['senderName'] as String? ?? 'Doctor',
+                      preview: (_replyTo!['text'] as String? ?? '').isNotEmpty ? _replyTo!['text'] as String : 'Attachment',
+                    ),
+                  ),
+                  IconButton(tooltip: 'Cancel reply', icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null)),
+                ],
+              ),
+            Row(
+              children: [
+                if (_mediaOn)
+                  IconButton(tooltip: 'Attach', icon: const Icon(Icons.attach_file), onPressed: _sending || _recording ? null : _attach),
+                Expanded(
+                  child: _recording
+                      ? Text('Recording… tap the mic to send', style: AppTypography.bodyMedium(AppColors.rose))
+                      : TextField(
+                          controller: _text,
+                          minLines: 1,
+                          maxLines: 5,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(hintText: 'Message'),
+                        ),
                 ),
-              if (deleted)
-                Text('Message removed', style: AppTypography.bodySmall(colors.textMuted).copyWith(fontStyle: FontStyle.italic))
-              else ...[
-                if (type == 'image' && media != null) _MediaImage(path: media['path'] as String),
-                if (type == 'voice' && media != null) _VoiceNote(path: media['path'] as String, seconds: (media['durationSeconds'] as num?)?.toInt()),
-                if ((message['text'] as String? ?? '').isNotEmpty)
-                  Text(message['text'] as String, style: AppTypography.bodyMedium(colors.textPrimary)),
+                if (_mediaOn)
+                  IconButton(
+                    tooltip: _recording ? 'Send voice note' : 'Record voice note',
+                    icon: Icon(_recording ? Icons.stop_circle_outlined : Icons.mic_none, color: _recording ? AppColors.rose : null),
+                    onPressed: _sending ? null : _toggleRecording,
+                  ),
+                IconButton(
+                  tooltip: 'Send',
+                  icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
+                  onPressed: _sending || _recording ? null : _sendText,
+                ),
               ],
-              if (at != null)
-                Text(formatTime(at), style: AppTypography.bodySmall(colors.textMuted).copyWith(fontSize: 10)),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _MediaImage extends StatelessWidget {
-  final String path;
-
-  const _MediaImage({required this.path});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder(
-      future: ChannelRepository.mediaBytes(path),
-      builder: (context, snap) {
-        if (snap.data == null) {
-          return const SizedBox(width: 180, height: 120, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
-        }
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(snap.data!, width: 220, fit: BoxFit.cover)),
-        );
-      },
-    );
-  }
-}
-
-class _VoiceNote extends StatefulWidget {
-  final String path;
-  final int? seconds;
-
-  const _VoiceNote({required this.path, this.seconds});
-
-  @override
-  State<_VoiceNote> createState() => _VoiceNoteState();
-}
-
-class _VoiceNoteState extends State<_VoiceNote> {
-  final _player = AudioPlayer();
-  bool _playing = false;
-  bool _loading = false;
-  StreamSubscription<void>? _done;
-
-  @override
-  void initState() {
-    super.initState();
-    _done = _player.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => _playing = false);
-    });
-  }
-
-  @override
-  void dispose() {
-    _done?.cancel();
-    _player.dispose();
-    super.dispose();
-  }
-
-  Future<void> _toggle() async {
-    if (_playing) {
-      await _player.stop();
-      setState(() => _playing = false);
-      return;
-    }
-    setState(() => _loading = true);
-    final bytes = await ChannelRepository.mediaBytes(widget.path);
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (bytes == null) return;
-    await _player.play(BytesSource(bytes, mimeType: 'audio/mp4'));
-    setState(() => _playing = true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          icon: _loading
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : Icon(_playing ? Icons.stop_rounded : Icons.play_arrow_rounded),
-          onPressed: _loading ? null : _toggle,
-        ),
-        Text('Voice note${widget.seconds != null ? ' · ${widget.seconds}s' : ''}', style: AppTypography.bodySmall(colors.textSecondary)),
-      ],
-    );
+/// Opens (creating if needed) the direct chat with a doctor.
+Future<void> openDirectChat(BuildContext context, String doctorId, String name) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  try {
+    final chat = await ChannelRepository.startDirect(doctorId);
+    unawaited(router.push('/channel', extra: {...chat.toMap(), 'name': name}));
+  } on FirebaseFunctionsException catch (e) {
+    messenger.showSnackBar(SnackBar(backgroundColor: AppColors.rose, content: Text(e.message ?? 'Could not open the chat.')));
+  } catch (_) {
+    messenger.showSnackBar(const SnackBar(backgroundColor: AppColors.rose, content: Text('Could not open the chat. Check your connection.')));
   }
 }

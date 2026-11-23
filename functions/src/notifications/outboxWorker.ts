@@ -128,7 +128,7 @@ export const deliverOutboxEvent = async (ref: DocumentReference, nowMs = Date.no
     const existingInbox = inboxRefs.length ? await db().getAll(...inboxRefs) : [];
     const inbox = db().batch();
     recipients.forEach((uid, index) => {
-      if (existingInbox[index]?.exists) return;
+      if (event.pushOnly === true || existingInbox[index]?.exists) return;
       inbox.set(inboxRefs[index], {
         notificationId: `${ref.id}_${uid}`,
         outboxId: ref.id,

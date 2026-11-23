@@ -22,6 +22,7 @@ import { logAudit, stageAudit } from '../audit/auditLogger';
 import { CorrelationField, parseOrThrow, toIso } from '../admin/adminShared';
 import { deviceTokenId } from '../notifications/deviceTokenFunctions';
 import { NOTIFICATION_CATEGORIES } from '../notifications/preferences';
+import { userBlocksRef } from '../channels/messageCore';
 import { alertPrefsRef } from '../subscriptions/earlyAccess';
 import { soloPracticeId } from '../hospitals/soloPractice';
 
@@ -189,6 +190,9 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
   devices.docs.forEach(d => ops.push(b => b.update(d.ref, { enabled: false, disabledReason: 'ACCOUNT_DELETED', updatedAt: nowTimestamp() })));
   searches.docs.forEach(s => ops.push(b => b.delete(s.ref)));
   ops.push(b => b.delete(alertPrefsRef(uid)));
+  ops.push(b => b.delete(userBlocksRef(uid)));
+  const threads = await db().collection('directThreads').where('participants', 'array-contains', uid).limit(400).get();
+  threads.docs.forEach(t => ops.push(b => b.update(t.ref, { [`names.${uid}`]: 'Deleted user', [`specialties.${uid}`]: null })));
   const doctorRef = db().collection('doctors').doc(uid);
   if ((await doctorRef.get()).exists) {
     ops.push(b => b.update(doctorRef, {

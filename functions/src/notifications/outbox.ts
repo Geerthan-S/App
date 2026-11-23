@@ -22,6 +22,8 @@ export interface OutboxMessage {
   targetUserId?: string;
   /** Delivered to every active owner/admin member of the organization. */
   targetOrganizationId?: string;
+  /** Deliver the push without an inbox entry (chat messages). */
+  pushOnly?: boolean;
 }
 
 export const MAX_OUTBOX_ATTEMPTS = 5;
@@ -40,6 +42,7 @@ export const enqueueNotification = (writer: StagedWriter, message: OutboxMessage
     title: message.title,
     body: message.body,
     payload: message.payload ?? {},
+    pushOnly: message.pushOnly === true,
     status: 'pending',
     leaseExpiresAt: null,
     attemptCount: 0,

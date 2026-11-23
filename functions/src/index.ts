@@ -115,8 +115,13 @@ export {
 export {
   createChannel, joinChannel, joinChannelByCode, leaveChannel, sendChannelMessage, deleteChannelMessage,
   removeChannelMember, reportChannelMessage, listRecommendedChannels, listChannelReports, moderateChannelReport,
-  closeChannel, getChannelInvite,
+  closeChannel, getChannelInvite, setMemberRole, addChannelMember, updateChannel,
 } from './channels/channelFunctions';
+export { startDirectThread, sendDirectMessage, blockUser, unblockUser } from './channels/directFunctions';
+export {
+  markChannelRead, muteChannel, reactToMessage, forwardMessage, searchChannelMessages, pinMessage,
+  onChannelMessageCreated, onDirectMessageCreated,
+} from './channels/messageFunctions';
 export { askAssistant, getAssistantStatus } from './ai/aiFunctions';
 
 // Trust and safety phase (docs/business/). Withdrawals of last-minute requests.

@@ -130,6 +130,10 @@ export const ChannelPolicySchema = z.object({
   maxVoiceSeconds: z.number().int().min(10).max(600),
   /** Channels one user may own. */
   maxOwnedChannels: z.number().int().min(1).max(100),
+  /** How long a sender may delete a message for everyone. */
+  deleteForEveryoneMinutes: z.number().int().min(0).max(10080),
+  /** Chats one forward may reach. */
+  maxForwardTargets: z.number().int().min(1).max(20),
 }).strict();
 export type ChannelPolicy = z.infer<typeof ChannelPolicySchema>;
 
@@ -200,6 +204,8 @@ export const BUSINESS_DEFAULTS = {
     maxMessageLength: 2000,
     maxVoiceSeconds: 120,
     maxOwnedChannels: 10,
+    deleteForEveryoneMinutes: 60,
+    maxForwardTargets: 5,
   } as ChannelPolicy,
   ai_policy: {
     model: 'gpt-4o-mini',

@@ -1,4 +1,5 @@
-// Community: the AI assistant, the user's channels and recommended channels
+// Community: "Chats" lists direct messages and channels together, newest first,
+// with unread badges; "Discover" has the AI assistant and recommended channels
 // (specialty matches first), plus create and join-by-invite-code.
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -12,6 +13,8 @@ import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../business/data/business_repository.dart';
 import '../data/channel_repository.dart';
+import '../domain/chat_models.dart';
+import 'chat_sheets.dart';
 
 class ChannelsScreen extends StatefulWidget {
   const ChannelsScreen({super.key});
@@ -22,6 +25,7 @@ class ChannelsScreen extends StatefulWidget {
 
 class _ChannelsScreenState extends State<ChannelsScreen> {
   final _search = TextEditingController();
+  final _chats = ChatListSource();
   Future<List<Map<String, dynamic>>>? _recommended;
   late final Future<Map<String, dynamic>> _features = BusinessFeatures.load(refresh: true);
 
@@ -29,6 +33,13 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _chats.dispose();
+    _search.dispose();
+    super.dispose();
   }
 
   void _load() => setState(() => _recommended = ChannelRepository.recommended(search: _search.text.trim()));
@@ -116,54 +127,91 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Scaffold(
-      backgroundColor: colors.bg,
-      appBar: AppBar(
-        title: const Text('Community'),
-        actions: [
-          IconButton(tooltip: 'Join with code', icon: const Icon(Icons.vpn_key_outlined), onPressed: _joinByCode),
-          IconButton(tooltip: 'New channel', icon: const Icon(Icons.add_comment_outlined), onPressed: _create),
-        ],
-      ),
-      body: FutureBuilder<Map<String, dynamic>>(
-        future: _features,
-        builder: (context, featureSnap) {
-          final features = featureSnap.data ?? const <String, dynamic>{};
-          final channelsOn = BusinessFeatures.isOn(features, 'channels_enabled');
-          final aiOn = BusinessFeatures.isOn(features, 'ai_assistant_enabled');
-          if (featureSnap.connectionState == ConnectionState.waiting) return const LoadingView();
-          return RefreshIndicator(
-            onRefresh: () async => _load(),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, AppSpacing.xl),
-              children: [
-                if (aiOn) ...[
-                  RowGroup(children: [
-                    ListRow(
-                      icon: Icons.auto_awesome_outlined,
-                      iconColor: AppColors.amber,
-                      title: 'HealthForce AI',
-                      subtitle: 'Ask a clinical question or share a de-identified photo',
-                      onTap: () => context.push('/ai-assistant'),
-                    ),
-                  ]),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
-                if (!channelsOn)
-                  const EmptyStateView(icon: Icons.forum_outlined, title: 'Channels are coming soon', description: 'Discussion channels for doctors will open here.')
-                else ...[
-                  const GroupLabel('Your channels'),
-                  StreamBuilder<List<String>>(
-                    stream: ChannelRepository.watchMyChannelIds(),
-                    builder: (context, snap) {
-                      final ids = snap.data ?? const [];
-                      if (ids.isEmpty) {
-                        return Text('You have not joined any channels yet.', style: AppTypography.bodySmall(colors.textMuted));
-                      }
-                      return RowGroup(children: [for (final id in ids) _MyChannelRow(channelId: id, onOpen: _open)]);
-                    },
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _features,
+      builder: (context, featureSnap) {
+        final features = featureSnap.data ?? const <String, dynamic>{};
+        final channelsOn = BusinessFeatures.isOn(features, 'channels_enabled');
+        final aiOn = BusinessFeatures.isOn(features, 'ai_assistant_enabled');
+        final waiting = featureSnap.connectionState == ConnectionState.waiting;
+        return DefaultTabController(
+          length: channelsOn ? 2 : 1,
+          child: Scaffold(
+            backgroundColor: colors.bg,
+            appBar: AppBar(
+              title: const Text('Community'),
+              actions: [
+                if (channelsOn) ...[
+                  IconButton(tooltip: 'Join with code', icon: const Icon(Icons.vpn_key_outlined), onPressed: _joinByCode),
+                  IconButton(tooltip: 'New channel', icon: const Icon(Icons.add_comment_outlined), onPressed: _create),
+                  PopupMenuButton<String>(
+                    onSelected: (_) => BlockedSheet.show(context),
+                    itemBuilder: (_) => const [PopupMenuItem(value: 'blocked', child: Text('Blocked'))],
                   ),
-                  const SizedBox(height: AppSpacing.lg),
+                ],
+              ],
+              bottom: channelsOn && !waiting ? const TabBar(tabs: [Tab(text: 'Chats'), Tab(text: 'Discover')]) : null,
+            ),
+            body: waiting
+                ? const LoadingView()
+                : TabBarView(children: [
+                    if (channelsOn) _chatsTab(),
+                    _discoverTab(colors, channelsOn: channelsOn, aiOn: aiOn),
+                  ]),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _chatsTab() {
+    return StreamBuilder<List<ChatSummary>>(
+      stream: _chats.stream,
+      initialData: _chats.latest,
+      builder: (context, snap) {
+        final chats = snap.data;
+        if (chats == null) return const LoadingView();
+        if (chats.isEmpty) {
+          return const EmptyStateView(
+            icon: Icons.forum_outlined,
+            title: 'No chats yet',
+            description: 'Join a channel in Discover. To message a doctor, long-press their message in a channel.',
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          itemCount: chats.length,
+          itemBuilder: (context, i) => _ChatRow(
+            key: ValueKey(chats[i].ref.id),
+            chat: chats[i],
+            onTap: () => context.push('/channel', extra: {...chats[i].ref.toMap(), 'name': chats[i].title}),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _discoverTab(AppColorsExtension colors, {required bool channelsOn, required bool aiOn}) {
+    return RefreshIndicator(
+      onRefresh: () async => _load(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.sm, AppSpacing.gutter, AppSpacing.xl),
+        children: [
+          if (aiOn) ...[
+            RowGroup(children: [
+              ListRow(
+                icon: Icons.auto_awesome_outlined,
+                iconColor: AppColors.amber,
+                title: 'HealthForce AI',
+                subtitle: 'Ask a clinical question or share a de-identified photo',
+                onTap: () => context.push('/ai-assistant'),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+          if (!channelsOn)
+            const EmptyStateView(icon: Icons.forum_outlined, title: 'Channels are coming soon', description: 'Discussion channels for doctors will open here.')
+          else ...[
                   const GroupLabel('Recommended for you'),
                   TextField(
                     controller: _search,
@@ -205,35 +253,48 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
                       ]);
                     },
                   ),
-                ],
-              ],
-            ),
-          );
-        },
+          ],
+        ],
       ),
     );
   }
 }
 
-class _MyChannelRow extends StatelessWidget {
-  final String channelId;
-  final void Function(String id, String name) onOpen;
+class _ChatRow extends StatelessWidget {
+  final ChatSummary chat;
+  final VoidCallback onTap;
 
-  const _MyChannelRow({required this.channelId, required this.onOpen});
+  const _ChatRow({super.key, required this.chat, required this.onTap});
+
+  String _time() {
+    if (chat.lastMessageAtMs == null) return '';
+    final at = DateTime.fromMillisecondsSinceEpoch(chat.lastMessageAtMs!);
+    final now = DateTime.now();
+    return at.year == now.year && at.month == now.month && at.day == now.day ? formatTime(at) : '${at.day}/${at.month}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<Map<String, dynamic>?>(
-      stream: ChannelRepository.watchChannel(channelId),
-      builder: (context, snap) {
-        final c = snap.data;
-        return ListRow(
-          icon: c?['visibility'] == 'private' ? Icons.lock_outline : Icons.tag,
-          title: c?['name'] as String? ?? '…',
-          subtitle: c == null ? null : (c['status'] == 'closed' ? 'Closed' : (c['lastMessagePreview'] as String? ?? '${c['memberCount']} members')),
-          onTap: c == null ? null : () => onOpen(channelId, c['name'] as String),
-        );
-      },
+    final colors = context.appColors;
+    return ListTile(
+      onTap: onTap,
+      leading: ChatAvatar(chat: chat),
+      title: Text(chat.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.labelBold(colors.textPrimary)),
+      subtitle: Text(
+        chat.isClosed ? 'Closed' : chat.preview ?? '',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.bodySmall(chat.unread > 0 ? colors.textPrimary : colors.textMuted),
+      ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(_time(), style: AppTypography.bodySmall(colors.textMuted).copyWith(fontSize: 11)),
+          const SizedBox(height: 4),
+          if (chat.unread > 0) CountBadge(count: chat.unread),
+        ],
+      ),
     );
   }
 }

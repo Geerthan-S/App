@@ -189,9 +189,10 @@ const CHANNEL_ACTIONS = [
 export async function renderChannelReports(root, ctx) {
   const { reports } = await invoke('listChannelReports');
   const resolve = report => {
-    const select = h('select', { class: 'select' }, CHANNEL_ACTIONS.map(([v, l]) => h('option', { value: v }, l)));
+    const select = h('select', { class: 'select' }, CHANNEL_ACTIONS
+      .filter(([v]) => report.channelId || v === 'remove_message' || v === 'dismiss').map(([v, l]) => h('option', { value: v }, l)));
     actionDialog({
-      title: `Report in ${report.channelName}`, reason: false, notes: false, confirmLabel: 'Apply',
+      title: report.channelId ? `Report in ${report.channelName}` : 'Reported direct message', reason: false, notes: false, confirmLabel: 'Apply',
       extra: h('div', {}, dl([['Reason', humanize(report.reason)], ['Message', report.messageText || `(${report.messageType})`],
         ['Sender', report.senderId], ['Reported by', report.reporterId], ['Filed', fmtDateTime(report.createdAt)]]),
       report.details ? h('p', { class: 'muted section-gap' }, report.details) : null,
@@ -201,7 +202,7 @@ export async function renderChannelReports(root, ctx) {
     }).then(ok => { if (ok) { toast('Done and recorded.'); ctx.rerender(); } });
   };
   add(root,
-    pageHead('Channel Reports', 'Messages members reported in community channels.'),
+    pageHead('Channel Reports', 'Messages reported in community channels and direct chats.'),
     card(null, null, table([
       { label: 'Channel', render: r => cellMain(r.channelName, humanize(r.reason)) },
       { label: 'Message', render: r => (r.messageText ? `${r.messageText.slice(0, 90)}${r.messageText.length > 90 ? '…' : ''}` : `(${r.messageType})`) },
@@ -237,6 +238,8 @@ const FIELDS = {
     ['maxMessageLength', 'Max message length', 'characters', ''],
     ['maxVoiceSeconds', 'Max voice note', 'seconds', ''],
     ['maxOwnedChannels', 'Channels per doctor', 'channels', ''],
+    ['deleteForEveryoneMinutes', 'Delete for everyone within', 'minutes', 'Owners and moderators can always remove messages.'],
+    ['maxForwardTargets', 'Chats per forward', 'chats', ''],
   ]],
   ai_policy: ['AI assistant', 'OpenAI model and free quota', [
     ['model', 'Model', 'text', 'OpenAI model name.'],

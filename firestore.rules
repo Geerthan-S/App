@@ -407,6 +407,38 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Direct messages: only the two participants. Staff see a message only when it is reported.
+    function isThreadParticipant(threadId) {
+      return isAuthenticated() &&
+        request.auth.uid in get(/databases/$(database)/documents/directThreads/$(threadId)).data.participants;
+    }
+
+    match /directThreads/{threadId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      allow write: if false;
+
+      match /members/{memberUid} {
+        allow read: if isThreadParticipant(threadId);
+        allow write: if false;
+      }
+
+      match /messages/{messageId} {
+        allow read: if isThreadParticipant(threadId);
+        allow write: if false;
+      }
+    }
+
+    // Who someone blocked, and their thread mutes, are theirs alone.
+    match /userBlocks/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /threadSettings/{settingId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
     // SOS incidents hold live location: the doctor and support staff only.
     match /sosIncidents/{incidentId} {
       allow read: if isAuthenticated() && (resource.data.doctorId == request.auth.uid || isSupportAdmin());

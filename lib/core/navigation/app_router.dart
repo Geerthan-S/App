@@ -6,6 +6,7 @@ import '../../features/business/presentation/premium_screen.dart';
 import '../../features/business/presentation/solo_practice_screen.dart';
 import '../../features/safety/presentation/safety_screen.dart';
 import '../../features/channels/presentation/channels_screen.dart';
+import '../../features/channels/domain/chat_models.dart';
 import '../../features/channels/presentation/channel_screen.dart';
 import '../../features/channels/presentation/ai_assistant_screen.dart';
 import 'dart:async';
@@ -233,10 +234,17 @@ final appRouter = GoRouter(
     GoRoute(path: '/ai-assistant', builder: (context, state) => const AiAssistantScreen()),
     GoRoute(
       path: '/channel',
-      redirect: (context, state) => state.extra is Map && (state.extra as Map)['channelId'] is String ? null : '/channels',
+      redirect: (context, state) {
+        final extra = state.extra;
+        return extra is Map && (extra['channelId'] is String || extra['threadId'] is String) ? null : '/channels';
+      },
       builder: (context, state) {
         final extra = state.extra as Map;
-        return ChannelScreen(channelId: extra['channelId'] as String, name: extra['name'] as String? ?? 'Channel');
+        final threadId = extra['threadId'] as String?;
+        return ChannelScreen(
+          chat: threadId != null ? ChatRef.direct(threadId) : ChatRef.channel(extra['channelId'] as String),
+          name: extra['name'] as String? ?? 'Chat',
+        );
       },
     ),
     GoRoute(path: '/privacy', builder: (context, state) => const PrivacyScreen()),

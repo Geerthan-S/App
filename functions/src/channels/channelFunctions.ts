@@ -8,41 +8,30 @@
 import { randomBytes } from 'crypto';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { getStorage } from 'firebase-admin/storage';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentData } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { domainCall } from '../shared/callable';
 import { DomainError } from '../shared/errors';
 import { db, nowTimestamp, sanitizeCorrelationId } from '../shared/firestoreHelpers';
 import { DocIdSchema } from '../shared/schemas';
-import { getBusinessConfig, isFlagEnabled } from '../shared/businessConfig';
+import { getBusinessConfig } from '../shared/businessConfig';
 import { requireAuth, requireAdmin } from '../security/guards';
 import { stageAudit } from '../audit/auditLogger';
+import { enqueueNotification } from '../notifications/outbox';
+import { toMillis } from '../admin/adminShared';
 import { interestsOf, keywordsOf, normaliseTags, scoreChannel } from './channelRules';
+import {
+  Container, ContainerFields, SendFields, blockedEitherWay, channelRef, containerMemberRef, containerRef, hasOneContainer, memberRef,
+  messageRef, readAccess, requireChannelsOn, requireDoctor, sendFromClient, stageRemoval, threadRef,
+} from './messageCore';
+import { hideForMe } from './messageFunctions';
+import { directThreadId, withinDeleteWindow } from './messageRules';
 
-const channelRef = (id: string) => db().collection('channels').doc(id);
-const memberRef = (channelId: string, uid: string) => channelRef(channelId).collection('members').doc(uid);
 const membershipRef = (uid: string, channelId: string) => db().collection('channelMemberships').doc(`${uid}_${channelId}`);
 const inviteRef = (channelId: string) => channelRef(channelId).collection('private').doc('invite');
 
-const VOICE_TYPES = ['audio/aac', 'audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/mpeg', 'audio/ogg', 'audio/webm', 'audio/wav'];
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_VOICE_BYTES = 3 * 1024 * 1024;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-
-const requireChannelsOn = async (correlationId: string) => {
-  if (!(await isFlagEnabled('channels_enabled'))) {
-    throw new DomainError('FEATURE_DISABLED', 'Community channels are not available yet', correlationId);
-  }
-};
-
-const requireDoctor = async (uid: string, correlationId: string, verified = true) => {
-  const doctor = (await db().collection('doctors').doc(uid).get()).data();
-  if (!doctor) throw new DomainError('PERMISSION_DENIED', 'Channels are for doctor accounts', correlationId);
-  if (verified && doctor.isVerified !== true) {
-    throw new DomainError('DOCTOR_NOT_VERIFIED', 'Get verified to post in channels', correlationId);
-  }
-  return doctor;
-};
+/** A new member starts with nothing unread. */
+const readUpTo = (channel: DocumentData | undefined) => ({ lastReadAtMs: Date.now(), lastReadCount: Number(channel?.messageCount ?? 0) });
 
 const CreateSchema = z.object({
   name: z.string().trim().min(3).max(60),
@@ -74,7 +63,7 @@ export const createChannel = domainCall('createChannel', async (request: Callabl
     ownerId: uid, ownerName: doctor.fullName ?? null, memberCount: 1, messageCount: 0, lastMessageAt: null,
     lastMessageAtMs: null, status: 'active', createdAt: nowTimestamp(), updatedAt: nowTimestamp(),
   });
-  batch.set(memberRef(ref.id, uid), { uid, role: 'owner', displayName: doctor.fullName ?? 'Doctor', joinedAt: nowTimestamp() });
+  batch.set(memberRef(ref.id, uid), { uid, role: 'owner', displayName: doctor.fullName ?? 'Doctor', joinedAt: nowTimestamp(), ...readUpTo(undefined) });
   batch.set(membershipRef(uid, ref.id), { uid, channelId: ref.id, role: 'owner', joinedAt: nowTimestamp() });
   if (inviteCode) batch.set(inviteRef(ref.id), { code: inviteCode, createdAt: nowTimestamp() });
   stageAudit(batch, {
@@ -108,7 +97,7 @@ export const joinChannel = domainCall('joinChannel', async (request: CallableReq
     if (channel.visibility === 'private' && (!inviteCode || inviteCode.toUpperCase() !== inviteSnap.data()?.code)) {
       throw new DomainError('PERMISSION_DENIED', 'This private channel needs a valid invite code', correlationId);
     }
-    tx.set(memberRef(channelId, uid), { uid, role: 'member', displayName: doctor.fullName ?? 'Doctor', joinedAt: nowTimestamp() });
+    tx.set(memberRef(channelId, uid), { uid, role: 'member', displayName: doctor.fullName ?? 'Doctor', joinedAt: nowTimestamp(), ...readUpTo(channel) });
     tx.set(membershipRef(uid, channelId), { uid, channelId, role: 'member', joinedAt: nowTimestamp() });
     tx.update(channelRef(channelId), { memberCount: FieldValue.increment(1), updatedAt: nowTimestamp() });
   });
@@ -138,7 +127,7 @@ const joinChannelInternal = async (uid: string, channelId: string, inviteCode: s
     if (channelSnap.data()?.status !== 'active') throw new DomainError('RESOURCE_NOT_FOUND', 'Channel not found', correlationId);
     if (memberSnap.exists) return;
     if (banSnap.exists) throw new DomainError('PERMISSION_DENIED', 'You were removed from this channel', correlationId);
-    tx.set(memberRef(channelId, uid), { uid, role: 'member', displayName: doctor?.fullName ?? 'Doctor', joinedAt: nowTimestamp(), via: 'invite' });
+    tx.set(memberRef(channelId, uid), { uid, role: 'member', displayName: doctor?.fullName ?? 'Doctor', joinedAt: nowTimestamp(), via: 'invite', ...readUpTo(channelSnap.data()) });
     tx.set(membershipRef(uid, channelId), { uid, channelId, role: 'member', joinedAt: nowTimestamp() });
     tx.update(channelRef(channelId), { memberCount: FieldValue.increment(1), updatedAt: nowTimestamp() });
   });
@@ -163,13 +152,7 @@ export const leaveChannel = domainCall('leaveChannel', async (request: CallableR
   return { success: true };
 });
 
-const SendSchema = z.object({
-  channelId: DocIdSchema,
-  type: z.enum(['text', 'voice', 'image']).default('text'),
-  text: z.string().trim().max(4000).default(''),
-  mediaPath: z.string().max(300).optional(),
-  durationSeconds: z.number().min(0).max(600).optional(),
-});
+const SendSchema = z.object({ channelId: DocIdSchema, ...SendFields });
 
 export const sendChannelMessage = domainCall('sendChannelMessage', async (request: CallableRequest) => {
   const uid = requireAuth(request);
@@ -177,75 +160,44 @@ export const sendChannelMessage = domainCall('sendChannelMessage', async (reques
   await requireChannelsOn(correlationId);
   const parsed = SendSchema.safeParse(request.data);
   if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Invalid message', correlationId);
-  const { channelId, type, text, mediaPath, durationSeconds } = parsed.data;
-  const policy = await getBusinessConfig('channel_policy');
-  if (text.length > policy.maxMessageLength) {
-    throw new DomainError('VALIDATION_FAILED', `Messages can be up to ${policy.maxMessageLength} characters`, correlationId);
-  }
-  if (type === 'text' && !text) throw new DomainError('VALIDATION_FAILED', 'Message is empty', correlationId);
-  const doctor = await requireDoctor(uid, correlationId);
-
-  let media: Record<string, unknown> | null = null;
-  if (type !== 'text') {
-    if (!(await isFlagEnabled('channels_media_enabled'))) {
-      throw new DomainError('FEATURE_DISABLED', 'Voice notes and images are not available yet', correlationId);
-    }
-    if (!mediaPath || !mediaPath.startsWith(`channels/${channelId}/${uid}/`) || mediaPath.includes('..')) {
-      throw new DomainError('FILE_NOT_ALLOWED', 'Upload the file to your channel folder first', correlationId);
-    }
-    if (type === 'voice' && (durationSeconds ?? 0) > policy.maxVoiceSeconds) {
-      throw new DomainError('VALIDATION_FAILED', `Voice notes can be up to ${policy.maxVoiceSeconds} seconds`, correlationId);
-    }
-    const [exists] = await getStorage().bucket().file(mediaPath).exists();
-    if (!exists) throw new DomainError('FILE_NOT_ALLOWED', 'The uploaded file was not found', correlationId);
-    const [meta] = await getStorage().bucket().file(mediaPath).getMetadata();
-    const contentType = String(meta.contentType ?? '');
-    const size = Number(meta.size ?? 0);
-    const allowed = type === 'voice' ? VOICE_TYPES.includes(contentType) && size <= MAX_VOICE_BYTES :
-      IMAGE_TYPES.includes(contentType) && size <= MAX_IMAGE_BYTES;
-    if (!allowed) throw new DomainError('FILE_NOT_ALLOWED', 'File type or size is not allowed', correlationId);
-    media = { path: mediaPath, contentType, sizeBytes: size, durationSeconds: durationSeconds ?? null };
-  }
-
-  const messageRef = channelRef(channelId).collection('messages').doc();
-  await db().runTransaction(async tx => {
-    const [channelSnap, memberSnap] = await Promise.all([tx.get(channelRef(channelId)), tx.get(memberRef(channelId, uid))]);
-    if (channelSnap.data()?.status !== 'active') throw new DomainError('RESOURCE_NOT_FOUND', 'Channel not found', correlationId);
-    if (!memberSnap.exists) throw new DomainError('PERMISSION_DENIED', 'Join the channel to post', correlationId);
-    if (memberSnap.data()?.mutedUntil && new Date(memberSnap.data()!.mutedUntil).getTime() > Date.now()) {
-      throw new DomainError('PERMISSION_DENIED', 'You are muted in this channel for now', correlationId);
-    }
-    tx.set(messageRef, {
-      messageId: messageRef.id, channelId, senderId: uid, senderName: doctor.fullName ?? 'Doctor',
-      senderSpecialty: doctor.primarySpecialty ?? null, type, text, media, deleted: false, createdAt: nowTimestamp(),
-    });
-    tx.update(channelRef(channelId), {
-      messageCount: FieldValue.increment(1), lastMessageAt: nowTimestamp(), lastMessageAtMs: Date.now(),
-      lastMessagePreview: type === 'text' ? text.slice(0, 120) : type === 'voice' ? '🎤 Voice note' : '🖼 Image',
-      updatedAt: nowTimestamp(),
-    });
-  });
-  return { success: true, messageId: messageRef.id };
+  const { channelId, ...input } = parsed.data;
+  return { success: true, messageId: await sendFromClient({ channelId }, uid, input, correlationId) };
 }, { rateLimit: { limit: 60, windowSeconds: 60 } });
 
-const MessageRefSchema = z.object({ channelId: DocIdSchema, messageId: DocIdSchema });
+const DeleteSchema = z.object({ ...ContainerFields, messageId: DocIdSchema, forEveryone: z.boolean().default(true) })
+  .refine(hasOneContainer, 'Choose a message');
 
-/** The sender, the channel owner or a moderator removes a message. */
+/**
+ * Deletes a message, in a channel or a direct thread. For everyone: the sender
+ * within the policy window, or the channel's owner and moderators at any time.
+ * Otherwise it only disappears for the caller.
+ */
 export const deleteChannelMessage = domainCall('deleteChannelMessage', async (request: CallableRequest) => {
   const uid = requireAuth(request);
   const correlationId = sanitizeCorrelationId(request.data?.correlationId);
-  const parsed = MessageRefSchema.safeParse(request.data);
+  const parsed = DeleteSchema.safeParse(request.data);
   if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Invalid message', correlationId);
-  const { channelId, messageId } = parsed.data;
+  const { channelId, threadId, messageId, forEveryone } = parsed.data;
+  const c: Container = channelId ? { channelId } : { threadId };
+  const policy = await getBusinessConfig('channel_policy');
   await db().runTransaction(async tx => {
-    const msgRef = channelRef(channelId).collection('messages').doc(messageId);
-    const [msgSnap, memberSnap] = await Promise.all([tx.get(msgRef), tx.get(memberRef(channelId, uid))]);
-    if (!msgSnap.exists) throw new DomainError('RESOURCE_NOT_FOUND', 'Message not found', correlationId);
-    const role = memberSnap.data()?.role;
-    if (msgSnap.data()?.senderId !== uid && role !== 'owner' && role !== 'moderator') {
+    const { container, role } = await readAccess(tx, c, uid, correlationId, { allowClosed: true });
+    const message = (await tx.get(messageRef(c, messageId))).data();
+    if (!message) throw new DomainError('RESOURCE_NOT_FOUND', 'Message not found', correlationId);
+    if (!forEveryone) {
+      tx.update(messageRef(c, messageId), hideForMe(uid));
+      return;
+    }
+    if (message.deleted === true) return;
+    const moderates = role === 'owner' || role === 'moderator';
+    if (message.senderId !== uid && !moderates) {
       throw new DomainError('PERMISSION_DENIED', 'Only the sender or the channel owner can remove this', correlationId);
     }
-    tx.update(msgRef, { deleted: true, text: '', media: null, deletedBy: uid, deletedAt: nowTimestamp() });
+    if (!moderates && !withinDeleteWindow(message.createdAtMs ?? toMillis(message.createdAt), policy.deleteForEveryoneMinutes)) {
+      throw new DomainError('INVALID_STATE_TRANSITION',
+        `Messages can be deleted for everyone within ${policy.deleteForEveryoneMinutes} minutes of sending`, correlationId);
+    }
+    stageRemoval(tx, c, messageId, container, uid);
   });
   return { success: true };
 });
@@ -279,29 +231,31 @@ export const removeChannelMember = domainCall('removeChannelMember', async (requ
 });
 
 const ReportSchema = z.object({
-  channelId: DocIdSchema,
+  ...ContainerFields,
   messageId: DocIdSchema,
   reason: z.enum(['spam', 'abuse', 'patient_privacy', 'misinformation', 'other']),
   details: z.string().trim().max(500).optional(),
-});
+}).refine(hasOneContainer, 'Choose a message');
 
-/** Any member reports a message to the platform moderators. */
+/** Any member reports a message to the platform moderators, who then see a copy of it. */
 export const reportChannelMessage = domainCall('reportChannelMessage', async (request: CallableRequest) => {
   const uid = requireAuth(request);
   const correlationId = sanitizeCorrelationId(request.data?.correlationId);
   const parsed = ReportSchema.safeParse(request.data);
   if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Invalid report', correlationId);
-  const { channelId, messageId, reason, details } = parsed.data;
-  const reportRef = db().collection('channelReports').doc(`${uid}_${channelId}_${messageId}`);
+  const { channelId, threadId, messageId, reason, details } = parsed.data;
+  const c: Container = channelId ? { channelId } : { threadId };
+  const reportRef = db().collection('channelReports').doc(`${uid}_${channelId ?? threadId}_${messageId}`);
   await db().runTransaction(async tx => {
-    const [msgSnap, memberSnap, existing] = await Promise.all([
-      tx.get(channelRef(channelId).collection('messages').doc(messageId)), tx.get(memberRef(channelId, uid)), tx.get(reportRef),
+    const [memberSnap, containerSnap, msgSnap, existing] = await Promise.all([
+      tx.get(containerMemberRef(c, uid)), tx.get(containerRef(c)), tx.get(messageRef(c, messageId)), tx.get(reportRef),
     ]);
+    const isMember = channelId ? memberSnap.exists : ((containerSnap.data()?.participants as string[] | undefined) ?? []).includes(uid);
+    if (!isMember) throw new DomainError('PERMISSION_DENIED', 'Only members can report messages', correlationId);
     if (!msgSnap.exists) throw new DomainError('RESOURCE_NOT_FOUND', 'Message not found', correlationId);
-    if (!memberSnap.exists) throw new DomainError('PERMISSION_DENIED', 'Only members can report messages', correlationId);
     if (existing.exists) return;
     tx.set(reportRef, {
-      reportId: reportRef.id, channelId, messageId, reporterId: uid, reason, details: details ?? null,
+      reportId: reportRef.id, channelId: channelId ?? null, threadId: threadId ?? null, messageId, reporterId: uid, reason, details: details ?? null,
       messageText: (msgSnap.data()?.text ?? '').slice(0, 500), messageType: msgSnap.data()?.type ?? 'text',
       senderId: msgSnap.data()?.senderId ?? null, status: 'open', createdAt: nowTimestamp(),
     });
@@ -344,12 +298,12 @@ export const listChannelReports = domainCall('listChannelReports', async (reques
   requireAdmin(request, correlationId);
   const snap = await db().collection('channelReports').where('status', '==', 'open').orderBy('createdAt', 'desc').limit(100).get();
   const channelNames = new Map<string, string>();
-  await Promise.all([...new Set(snap.docs.map(d => d.data().channelId as string))].map(async id => {
+  await Promise.all([...new Set(snap.docs.map(d => d.data().channelId as string | null).filter((id): id is string => Boolean(id)))].map(async id => {
     channelNames.set(id, (await channelRef(id).get()).data()?.name ?? id);
   }));
   return {
     reports: snap.docs.map(d => ({
-      ...d.data(), channelName: channelNames.get(d.data().channelId), createdAt: d.data().createdAt?.toDate?.().toISOString() ?? null,
+      ...d.data(), channelName: d.data().channelId ? channelNames.get(d.data().channelId) : 'Direct message', createdAt: d.data().createdAt?.toDate?.().toISOString() ?? null,
     })),
   };
 }, { audience: 'staff' });
@@ -369,10 +323,14 @@ export const moderateChannelReport = domainCall('moderateChannelReport', async (
     const reportSnap = await tx.get(db().collection('channelReports').doc(reportId));
     if (!reportSnap.exists) throw new DomainError('RESOURCE_NOT_FOUND', 'Report not found', correlationId);
     const report = reportSnap.data()!;
-    const senderMember = report.senderId ? await tx.get(memberRef(report.channelId, report.senderId)) : null;
-    const msgRef = channelRef(report.channelId).collection('messages').doc(report.messageId);
+    const c: Container = report.channelId ? { channelId: report.channelId } : { threadId: report.threadId };
+    if (!report.channelId && (action === 'remove_and_ban_sender' || action === 'close_channel')) {
+      throw new DomainError('VALIDATION_FAILED', 'A direct message can only be removed or dismissed. Suspend the account in Reports if needed.', correlationId);
+    }
+    const containerSnap = await tx.get(containerRef(c));
+    const senderMember = report.channelId && report.senderId ? await tx.get(memberRef(report.channelId, report.senderId)) : null;
     if (action === 'remove_message' || action === 'remove_and_ban_sender') {
-      tx.update(msgRef, { deleted: true, text: '', media: null, deletedBy: staffUid, deletedAt: nowTimestamp() });
+      stageRemoval(tx, c, report.messageId, containerSnap.data(), staffUid);
     }
     if (action === 'remove_and_ban_sender' && report.senderId && senderMember?.exists && senderMember.data()?.role !== 'owner') {
       tx.delete(senderMember.ref);
@@ -383,8 +341,8 @@ export const moderateChannelReport = domainCall('moderateChannelReport', async (
     if (action === 'close_channel') tx.update(channelRef(report.channelId), { status: 'closed', closedBy: staffUid, updatedAt: nowTimestamp() });
     tx.update(reportSnap.ref, { status: 'resolved', action, resolvedBy: staffUid, resolvedAt: nowTimestamp() });
     stageAudit(tx, {
-      actorId: staffUid, actorRole: 'admin', action: `CHANNEL_${action.toUpperCase()}`, targetType: 'channels',
-      targetId: report.channelId, reasonCode: report.reason, correlationId, result: 'SUCCESS', afterSummary: { reportId },
+      actorId: staffUid, actorRole: 'admin', action: `CHANNEL_${action.toUpperCase()}`, targetType: report.channelId ? 'channels' : 'directThreads',
+      targetId: report.channelId ?? report.threadId, reasonCode: report.reason, correlationId, result: 'SUCCESS', afterSummary: { reportId },
     });
   });
   return { success: true };
@@ -414,3 +372,127 @@ export const getChannelInvite = domainCall('getChannelInvite', async (request: C
   if (!['owner', 'moderator'].includes(member.data()?.role)) throw new DomainError('PERMISSION_DENIED', 'Only the owner can share the invite code', correlationId);
   return { channelId: channelId.data, inviteCode: invite.data()?.code ?? null };
 });
+
+// ── Group admin ───────────────────────────────────────────
+
+const RoleSchema = z.object({ channelId: DocIdSchema, memberUid: DocIdSchema, role: z.enum(['moderator', 'member']) });
+
+/** The owner promotes a member to moderator or back. */
+export const setMemberRole = domainCall('setMemberRole', async (request: CallableRequest) => {
+  const uid = requireAuth(request);
+  const correlationId = sanitizeCorrelationId(request.data?.correlationId);
+  const parsed = RoleSchema.safeParse(request.data);
+  if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Invalid role', correlationId);
+  const { channelId, memberUid, role } = parsed.data;
+  await db().runTransaction(async tx => {
+    const [actor, target] = await Promise.all([readAccess(tx, { channelId }, uid, correlationId), tx.get(memberRef(channelId, memberUid))]);
+    if (actor.role !== 'owner') throw new DomainError('PERMISSION_DENIED', 'Only the owner can change roles', correlationId);
+    if (!target.exists) throw new DomainError('RESOURCE_NOT_FOUND', 'Member not found', correlationId);
+    if (target.data()!.role === 'owner') throw new DomainError('INVALID_STATE_TRANSITION', 'The owner role cannot be changed', correlationId);
+    if (target.data()!.role === role) return;
+    tx.update(target.ref, { role });
+    tx.set(membershipRef(memberUid, channelId), { uid: memberUid, channelId, role }, { merge: true });
+    stageAudit(tx, {
+      actorId: uid, actorRole: 'doctor', action: 'CHANNEL_ROLE_CHANGED', targetType: 'channels', targetId: channelId,
+      reasonCode: role.toUpperCase(), correlationId, result: 'SUCCESS', afterSummary: { memberUid },
+    });
+  });
+  return { success: true, role };
+});
+
+const AddMemberSchema = z.object({ channelId: DocIdSchema, doctorId: DocIdSchema });
+
+/** The owner or a moderator adds a doctor they share a direct thread with. */
+export const addChannelMember = domainCall('addChannelMember', async (request: CallableRequest) => {
+  const uid = requireAuth(request);
+  const correlationId = sanitizeCorrelationId(request.data?.correlationId);
+  await requireChannelsOn(correlationId);
+  const parsed = AddMemberSchema.safeParse(request.data);
+  if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Choose a doctor', correlationId);
+  const { channelId, doctorId } = parsed.data;
+  await db().runTransaction(async tx => {
+    const [{ container, role }, existing, ban, thread, doctorSnap, blocked] = await Promise.all([
+      readAccess(tx, { channelId }, uid, correlationId),
+      tx.get(memberRef(channelId, doctorId)),
+      tx.get(channelRef(channelId).collection('bans').doc(doctorId)),
+      tx.get(threadRef(directThreadId(uid, doctorId))),
+      tx.get(db().collection('doctors').doc(doctorId)),
+      blockedEitherWay(tx, uid, doctorId),
+    ]);
+    if (role !== 'owner' && role !== 'moderator') throw new DomainError('PERMISSION_DENIED', 'Only the owner or a moderator can add members', correlationId);
+    if (!thread.exists) throw new DomainError('PERMISSION_DENIED', 'You can add doctors you already chat with', correlationId);
+    if (blocked || ban.exists || doctorSnap.data()?.isVerified !== true) {
+      throw new DomainError('PERMISSION_DENIED', 'This doctor cannot be added', correlationId);
+    }
+    if (existing.exists) return;
+    tx.set(memberRef(channelId, doctorId), {
+      uid: doctorId, role: 'member', displayName: doctorSnap.data()!.fullName ?? 'Doctor', joinedAt: nowTimestamp(), addedBy: uid,
+      // Earlier messages are not counted as unread.
+      lastReadAtMs: Date.now(), lastReadCount: Number(container.messageCount ?? 0),
+    });
+    tx.set(membershipRef(doctorId, channelId), { uid: doctorId, channelId, role: 'member', joinedAt: nowTimestamp() });
+    tx.update(channelRef(channelId), { memberCount: FieldValue.increment(1), updatedAt: nowTimestamp() });
+    enqueueNotification(tx, {
+      dedupeKey: `channel_added_${channelId}_${doctorId}`,
+      eventType: 'chat.channel_added',
+      targetUserId: doctorId,
+      title: `You were added to ${container.name}`,
+      body: 'Open Community to read it, or leave at any time.',
+      payload: { channelId },
+    });
+    stageAudit(tx, {
+      actorId: uid, actorRole: 'doctor', action: 'CHANNEL_MEMBER_ADDED', targetType: 'channels', targetId: channelId,
+      reasonCode: 'ADDED_BY_ADMIN', correlationId, result: 'SUCCESS', afterSummary: { doctorId },
+    });
+  });
+  return { success: true };
+}, { rateLimit: { limit: 60, windowSeconds: 3600 } });
+
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+const UpdateSchema = z.object({
+  channelId: DocIdSchema,
+  name: z.string().trim().min(3).max(60).optional(),
+  description: z.string().trim().max(300).optional(),
+  tags: z.array(z.string().max(30)).max(8).optional(),
+  photoPath: z.string().max(300).nullable().optional(),
+});
+
+/** The owner or a moderator edits the channel's name, description, tags and photo. */
+export const updateChannel = domainCall('updateChannel', async (request: CallableRequest) => {
+  const uid = requireAuth(request);
+  const correlationId = sanitizeCorrelationId(request.data?.correlationId);
+  const parsed = UpdateSchema.safeParse(request.data);
+  if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Check the channel name and tags', correlationId, parsed.error.flatten().fieldErrors);
+  const { channelId, name, description, tags, photoPath } = parsed.data;
+  if (photoPath) {
+    if (!photoPath.startsWith(`channels/${channelId}/meta/`) || photoPath.includes('..')) {
+      throw new DomainError('FILE_NOT_ALLOWED', 'Upload the photo to the channel first', correlationId);
+    }
+    const file = getStorage().bucket().file(photoPath);
+    const [exists] = await file.exists();
+    const meta = exists ? (await file.getMetadata())[0] : null;
+    if (!meta || !['image/jpeg', 'image/png', 'image/webp'].includes(String(meta.contentType)) || Number(meta.size) > MAX_PHOTO_BYTES) {
+      throw new DomainError('FILE_NOT_ALLOWED', 'Use a JPEG, PNG or WebP photo up to 2 MB', correlationId);
+    }
+  }
+  await db().runTransaction(async tx => {
+    const { container, role } = await readAccess(tx, { channelId }, uid, correlationId);
+    if (role !== 'owner' && role !== 'moderator') throw new DomainError('PERMISSION_DENIED', 'Only the owner or a moderator can edit the channel', correlationId);
+    const next = {
+      name: name ?? container.name,
+      description: description ?? container.description ?? '',
+      tags: tags ? normaliseTags(tags) : container.tags ?? [],
+    };
+    tx.update(channelRef(channelId), {
+      ...next,
+      keywords: keywordsOf(next.name, next.description, ...next.tags),
+      ...(photoPath !== undefined ? { photoPath } : {}),
+      updatedAt: nowTimestamp(),
+    });
+    stageAudit(tx, {
+      actorId: uid, actorRole: 'doctor', action: 'CHANNEL_UPDATED', targetType: 'channels', targetId: channelId,
+      reasonCode: 'GROUP_ADMIN', correlationId, result: 'SUCCESS', beforeSummary: { name: container.name }, afterSummary: next,
+    });
+  });
+  return { success: true };
+}, { rateLimit: { limit: 30, windowSeconds: 3600 } });

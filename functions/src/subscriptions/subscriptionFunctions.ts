@@ -131,7 +131,7 @@ export const releaseEarlyAccessDuties = onSchedule({ schedule: 'every 1 minutes'
 /** What the app shows: which modules are on, plan prices and the standby rules. */
 export const getBusinessFeatures = domainCall('getBusinessFeatures', async (request: CallableRequest) => {
   requireAuth(request);
-  const [subscriptions, payments, lastMinute, withdrawal, cancellation, radiusAlerts, sos, flags] = await Promise.all([
+  const [subscriptions, payments, lastMinute, withdrawal, cancellation, radiusAlerts, sos, channels, flags] = await Promise.all([
     getBusinessConfig('subscription_policy'),
     getBusinessConfig('payment_policy'),
     getBusinessConfig('last_minute_policy'),
@@ -139,6 +139,7 @@ export const getBusinessFeatures = domainCall('getBusinessFeatures', async (requ
     getBusinessConfig('cancellation_policy'),
     getBusinessConfig('radius_alert_policy'),
     getBusinessConfig('sos_policy'),
+    getBusinessConfig('channel_policy'),
     Promise.all(BUSINESS_FLAG_KEYS.map(async key => [key, await isFlagEnabled(key)] as const)),
   ]);
   const on = Object.fromEntries(flags);
@@ -151,6 +152,7 @@ export const getBusinessFeatures = domainCall('getBusinessFeatures', async (requ
     withdrawalReasons: withdrawal.reasons.map(({ code, label, requiresDetails }) => ({ code, label, requiresDetails })),
     cancellation,
     radiusAlerts,
+    channels: { deleteForEveryoneMinutes: channels.deleteForEveryoneMinutes, maxForwardTargets: channels.maxForwardTargets },
     sos: { maxEmergencyContacts: sos.maxEmergencyContacts },
   };
 });
