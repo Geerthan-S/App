@@ -407,6 +407,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // SOS incidents hold live location: the doctor and support staff only.
+    match /sosIncidents/{incidentId} {
+      allow read: if isAuthenticated() && (resource.data.doctorId == request.auth.uid || isSupportAdmin());
+      allow write: if false;
+    }
+
     // Where a premium doctor wants duty alerts: their own location, so nobody else reads it.
     match /doctorAlertPrefs/{uid} {
       allow read: if isOwner(uid);

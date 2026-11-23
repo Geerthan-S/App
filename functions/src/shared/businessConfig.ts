@@ -116,6 +116,15 @@ export const CancellationPolicySchema = z.object({
 }).strict();
 export type CancellationPolicy = z.infer<typeof CancellationPolicySchema>;
 
+export const SosPolicySchema = z.object({
+  /** Text messages to emergency contacts. `none` until a DLT-registered provider is connected. */
+  smsProvider: z.enum(['none']),
+  /** An SOS not acknowledged within this time is marked overdue for staff. */
+  opsResponseMinutes: z.number().int().min(1).max(60),
+  maxEmergencyContacts: z.number().int().min(1).max(10),
+}).strict();
+export type SosPolicy = z.infer<typeof SosPolicySchema>;
+
 export const ChannelPolicySchema = z.object({
   maxMessageLength: z.number().int().min(100).max(4000),
   maxVoiceSeconds: z.number().int().min(10).max(600),
@@ -182,6 +191,11 @@ export const BUSINESS_DEFAULTS = {
     responseWindowMinutes: 120,
     closeMinutesBeforeStart: 60,
   } as CancellationPolicy,
+  sos_policy: {
+    smsProvider: 'none',
+    opsResponseMinutes: 5,
+    maxEmergencyContacts: 3,
+  } as SosPolicy,
   channel_policy: {
     maxMessageLength: 2000,
     maxVoiceSeconds: 120,
@@ -204,6 +218,7 @@ export const BUSINESS_CONFIG_SCHEMAS: Record<BusinessConfigKey, z.AnyZodObject> 
   last_minute_policy: LastMinutePolicySchema,
   withdrawal_policy: WithdrawalPolicySchema,
   cancellation_policy: CancellationPolicySchema,
+  sos_policy: SosPolicySchema,
   channel_policy: ChannelPolicySchema,
   ai_policy: AiPolicySchema,
 };

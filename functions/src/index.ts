@@ -128,3 +128,9 @@ export {
 export {
   requestAssignmentCancellation, respondToCancellation, expireCancellationRequests, resolveCancellationRequest, listCancellationRequests,
 } from './cancellations/cancellationFunctions';
+
+// SOS during a shift and its public tracking page.
+export {
+  setEmergencyContacts, triggerSos, updateSosLocation, cancelSos, listSosIncidents, acknowledgeSos, resolveSos,
+} from './sos/sosFunctions';
+export { sosTrack } from './sos/sosTrack';

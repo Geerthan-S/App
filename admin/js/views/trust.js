@@ -1,5 +1,5 @@
 /**
- * Trust and safety: last-minute withdrawals and booking cancellations. Every decision goes through an
+ * Trust and safety: SOS, last-minute withdrawals and booking cancellations. Every decision goes through an
  * audited, server-authorized callable.
  */
 
@@ -10,6 +10,93 @@ import { invoke } from '../core/session.js';
 const inr = paise => `₹${((paise ?? 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const refreshButton = ctx => h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => ctx.rerender() }, icon('refresh'), 'Refresh');
+
+// ── SOS ───────────────────────────────────────────────────
+
+/** Three short tones and a toast. Browsers only play sound after the person has used the page. */
+export function sosAlarm(count) {
+  toast(`SOS: ${count} active alert${count === 1 ? '' : 's'}. Open the SOS page now.`, { error: true, timeout: 15000 });
+  try {
+    const audio = new AudioContext();
+    [0, 0.35, 0.7].forEach(offset => {
+      const tone = audio.createOscillator();
+      const volume = audio.createGain();
+      tone.frequency.value = 880;
+      volume.gain.value = 0.25;
+      tone.connect(volume).connect(audio.destination);
+      tone.start(audio.currentTime + offset);
+      tone.stop(audio.currentTime + offset + 0.25);
+    });
+    setTimeout(() => audio.close(), 1500);
+  } catch (_) {
+    // No sound available: the toast and the badge still show it.
+  }
+}
+
+function openSos(incident, onDone) {
+  const modal = openModal({ title: `SOS · ${incident.doctorName || 'Doctor'}`, subtitle: incident.incidentId, wide: true });
+  const loc = incident.lastLocation;
+  add(modal.body,
+    dl([['Status', badge(incident.status)], ['Doctor phone', incident.doctorPhone], ['Hospital', incident.organizationName || incident.facilityName],
+      ['Pressed', fmtDateTime(incident.createdAt)], ['Positions received', String(incident.locationCount)],
+      ['Last position', loc ? `${fmtRelative(loc.atIso)}${loc.accuracyMeters ? ` (±${Math.round(loc.accuracyMeters)} m)` : ''}` : 'None yet']]),
+    loc ? h('div', { class: 'section-gap' }, h('a', {
+      class: 'btn btn-secondary', target: '_blank', rel: 'noreferrer noopener',
+      href: `https://www.google.com/maps/search/?api=1&query=${loc.latitude},${loc.longitude}`,
+    }, icon('mapPin'), 'Open live location')) : null,
+    h('h4', {}, 'Emergency contacts'),
+    table([
+      { label: 'Contact', render: s => cellMain(s.name, `ends ${s.phoneLast4}`) },
+      { label: 'Text message', render: s => (s.sent ? badge('delivered', 'sent') : badge('failed', humanize(s.reason))) },
+    ], incident.smsResults, { emptyTitle: 'No contacts saved' }),
+    h('h4', {}, 'Timeline'),
+    table([
+      { label: 'When', render: t => fmtDateTime(t.atIso) },
+      { label: 'Who', render: t => humanize(t.actor) },
+      { label: 'What', render: t => cellMain(humanize(t.action), t.note) },
+    ], incident.timeline));
+  const actions = [];
+  if (incident.status === 'active') {
+    actions.push(h('button', {
+      class: 'btn btn-primary', type: 'button',
+      onclick: () => actionDialog({
+        title: 'Acknowledge this SOS?', message: 'The doctor is told that HealthForce is responding.', reason: false, notes: false, confirmLabel: 'Acknowledge',
+        onConfirm: () => invoke('acknowledgeSos', { incidentId: incident.incidentId }),
+      }).then(ok => { if (ok) { modal.close(); toast('Acknowledged.'); onDone(); } }),
+    }, 'Acknowledge'));
+  }
+  if (['active', 'acknowledged'].includes(incident.status)) {
+    actions.push(h('button', {
+      class: 'btn btn-secondary', type: 'button',
+      onclick: () => {
+        const note = h('textarea', { class: 'textarea', maxlength: 1000, placeholder: 'What happened and who you spoke to' });
+        actionDialog({
+          title: 'Resolve this SOS?', message: 'The tracking link stops working.', reason: false, notes: false, confirmLabel: 'Resolve',
+          extra: h('div', { class: 'field section-gap' }, h('label', {}, 'Note'), note),
+          onConfirm: () => invoke('resolveSos', { incidentId: incident.incidentId, note: note.value.trim() }),
+        }).then(ok => { if (ok) { modal.close(); toast('Resolved.'); onDone(); } });
+      },
+    }, 'Resolve'));
+  }
+  if (actions.length) modal.showFoot(...actions);
+}
+
+export async function renderSos(root, ctx) {
+  const tab = ctx.state?.sosTab || 'active';
+  const data = await invoke('listSosIncidents', { tab });
+  add(root,
+    pageHead('SOS', `Doctors asking for help. Acknowledge within ${data.opsResponseMinutes} minutes. New alerts appear by themselves with a sound.`, refreshButton(ctx)),
+    data.enabled ? null : h('div', { class: 'alert alert-warn' }, 'SOS is off (Feature Flags → sos_enabled).'),
+    h('div', { class: 'section-gap' }, tabs([{ value: 'active', label: 'Active' }, { value: 'closed', label: 'Closed' }], tab,
+      value => { ctx.state.sosTab = value; ctx.rerender(); })),
+    card(null, null, table([
+      { label: 'Doctor', render: i => cellMain(i.doctorName || i.doctorId, i.doctorPhone) },
+      { label: 'Where', render: i => cellMain(i.organizationName || 'No shift in progress', i.facilityName) },
+      { label: 'Pressed', render: i => fmtRelative(i.createdAt) },
+      { label: 'Last position', render: i => (i.lastLocation ? fmtRelative(i.lastLocation.atIso) : 'None yet') },
+      { label: 'Status', render: i => h('div', {}, badge(i.status === 'active' ? 'active_sos' : i.status, humanize(i.status)), i.overdue ? badge('overdue') : null) },
+    ], data.incidents, { onRow: i => openSos(i, () => ctx.rerender()), emptyTitle: tab === 'active' ? 'No active SOS' : 'No closed SOS yet' })));
+}
 
 // ── Withdrawals ───────────────────────────────────────────
 const WITHDRAWAL_TABS = [['open', 'Open'], ['verified', 'Verified'], ['suspicious', 'Suspicious'], ['dismissed', 'Dismissed']];

@@ -15,6 +15,7 @@ import '../../chat/presentation/chats_screen.dart' show ChatButton;
 import '../../business/data/cancellation_repository.dart' show BookingSide;
 import '../../business/presentation/attendance_scanner_screen.dart';
 import '../../business/presentation/booking_cancellation.dart';
+import '../../safety/presentation/sos_button.dart';
 
 class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
@@ -614,6 +615,12 @@ class _AssignmentTileState extends State<_AssignmentTile> {
                   ],
                 ),
               ),
+            ],
+
+            // A shift in progress: SOS comes first
+            if (status == 'in_progress') ...[
+              const SizedBox(height: AppSpacing.sm),
+              _ActionIndent(child: SosButton(assignmentId: widget.assignment['assignmentId'] as String)),
             ],
 
             // Confirmed / in-progress: QR attendance and contact

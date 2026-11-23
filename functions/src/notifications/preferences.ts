@@ -10,9 +10,10 @@ import type { DocumentData } from 'firebase-admin/firestore';
 export const NOTIFICATION_CATEGORIES = ['applications', 'duty_alerts', 'verification', 'team', 'messages'] as const;
 export type NotificationCategory = typeof NOTIFICATION_CATEGORIES[number] | 'general';
 
-/** Time-critical: the person must act or their shift changed. */
+/** Time-critical: the person must act, their shift changed, or someone is in danger. */
 export const CRITICAL_EVENT_TYPES = new Set([
   'application.selected', 'assignment.cancelled', 'assignment.expired', 'cancellation.requested',
+  'sos.triggered', 'sos.acknowledged', 'sos.resolved', 'sos.cancelled',
 ]);
 
 /** Platform operates in India; quiet hours are interpreted in IST. */

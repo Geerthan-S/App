@@ -24,6 +24,7 @@ runWithEmulator('trust and safety rules', () => {
       await db.doc('organizations/o1/staffNotes/n1').set({ text: 'private' });
       await db.doc('withdrawalReviews/w1').set({ organizationId: 'o1', requestedBy: 'staff1' });
       await db.doc('posterStats/o1').set({ withdrawals: 2 });
+      await db.doc('sosIncidents/s1').set({ doctorId: 'doc1', organizationId: 'o1', status: 'active', trackToken: 'secret' });
       await db.doc('doctorAlertPrefs/doc1').set({ radiusKm: 10 });
       await db.doc('delayedAlerts/d1_doc1').set({ uid: 'doc1' });
       await db.doc('cancellationRequests/c1').set({ doctorId: 'doc1', organizationId: 'o1', status: 'open' });
@@ -59,5 +60,16 @@ runWithEmulator('trust and safety rules', () => {
     await assertFails(as('admin1', { isSupportAdmin: true }).doc('doctorAlertPrefs/doc1').get());
     await assertFails(as('doc1').doc('doctorAlertPrefs/doc1').set({ radiusKm: 50 }));
     await assertFails(as('doc1').doc('delayedAlerts/d1_doc1').get());
+  });
+
+  test('SOS incidents are hidden from other doctors and from hospital staff', async () => {
+    await assertSucceeds(as('doc1').doc('sosIncidents/s1').get());
+    await assertSucceeds(as('doc1').collection('sosIncidents').where('doctorId', '==', 'doc1').get());
+    await assertSucceeds(as('admin1', { isSupportAdmin: true }).doc('sosIncidents/s1').get());
+    await assertFails(as('doc2').doc('sosIncidents/s1').get());
+    await assertFails(as('staff1').doc('sosIncidents/s1').get());
+    await assertFails(as('verifier1', { isVerifier: true }).doc('sosIncidents/s1').get());
+    await assertFails(as('doc1').doc('sosIncidents/s1').update({ status: 'resolved' }));
+    await assertFails(as('doc1').collection('sosIncidents').add({ doctorId: 'doc1', status: 'active' }));
   });
 });

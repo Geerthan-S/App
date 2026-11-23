@@ -38,6 +38,7 @@ export const FEATURE_FLAG_KEYS = [
   'last_minute_withdrawal_enabled',
   'mutual_cancellation_enabled',
   'radius_alerts_enabled',
+  'sos_enabled',
 ] as const;
 
 /** Flags the app asks for through getBusinessFeatures (everything outside Phase 2). */

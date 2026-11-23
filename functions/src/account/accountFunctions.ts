@@ -198,7 +198,7 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
   }
   ops.push(b => b.set(db().collection('users').doc(uid), {
     status: 'deleted', deletedAt: nowTimestamp(), displayName: null, organizationIds: [],
-    notificationPreferences: FieldValue.delete(), updatedAt: nowTimestamp(),
+    notificationPreferences: FieldValue.delete(), emergencyContacts: FieldValue.delete(), updatedAt: nowTimestamp(),
   }, { merge: true }));
   ops.push(b => stageAudit(b, {
     actorId: uid, actorRole: 'user', action: 'ACCOUNT_DELETED', targetType: 'users', targetId: uid,

@@ -229,6 +229,10 @@ const FIELDS = {
     ['confirmationChargeInr', 'Confirmation charge', '₹ + GST', 'Refunded in full when nobody accepts.'],
     ['searchCloseMinutesBeforeStart', 'Search closes', 'minutes before start', 'Unmatched requests move to refund then.'],
   ]],
+  sos_policy: ['SOS', 'Staff response and emergency contacts. Automatic text messages need a DLT-registered provider.', [
+    ['opsResponseMinutes', 'Acknowledge within', 'minutes', 'After this an SOS is marked overdue.'],
+    ['maxEmergencyContacts', 'Emergency contacts per doctor', 'contacts', ''],
+  ]],
   channel_policy: ['Community channels', 'Limits', [
     ['maxMessageLength', 'Max message length', 'characters', ''],
     ['maxVoiceSeconds', 'Max voice note', 'seconds', ''],
@@ -441,6 +445,7 @@ export async function renderBusinessSettings(root, ctx) {
       policyCard('last_minute_policy', business.last_minute_policy, canEdit, ctx),
       withdrawalCard(business.withdrawal_policy, canEdit, ctx),
       cancellationCard(business.cancellation_policy, canEdit, ctx),
+      policyCard('sos_policy', business.sos_policy, canEdit, ctx),
       policyCard('channel_policy', business.channel_policy, canEdit, ctx),
       policyCard('ai_policy', business.ai_policy, canEdit, ctx)),
     h('div', { class: 'section-gap' }, card('Turning modules on', null, h('p', { class: 'muted' },
