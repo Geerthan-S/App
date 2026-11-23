@@ -239,7 +239,7 @@ export const BUSINESS_DEFAULTS = {
 
 export type BusinessConfigKey = keyof typeof BUSINESS_DEFAULTS;
 
-export const BUSINESS_CONFIG_SCHEMAS: Record<BusinessConfigKey, z.AnyZodObject> = {
+export const BUSINESS_CONFIG_SCHEMAS: Record<BusinessConfigKey, z.ZodObject> = {
   attendance_policy: AttendancePolicySchema,
   payment_policy: PaymentPolicySchema,
   subscription_policy: SubscriptionPolicySchema,

@@ -35,7 +35,7 @@ const requireAssignmentParty = async (uid: string, assignmentId: string, correla
 const AvailabilityRuleSchema = z.object({
   recurrence: z.string().min(1).max(500),
   timezone: z.string().min(1).max(64).default('Asia/Kolkata'),
-  preferences: z.record(z.union([z.string().max(200), z.number(), z.boolean()])).default({}),
+  preferences: z.record(z.string(), z.union([z.string().max(200), z.number(), z.boolean()])).default({}),
 });
 
 const ReplacementSchema = z.object({

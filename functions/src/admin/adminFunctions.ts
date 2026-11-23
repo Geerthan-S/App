@@ -372,6 +372,8 @@ export const updatePlatformConfig = domainCall('updatePlatformConfig', async (re
     throw new DomainError('VALIDATION_FAILED', 'Unknown configuration key or invalid value', correlationId);
   }
 
+  // Every schema in CONFIG_SCHEMAS is an object.
+  const value = parsed.data as Record<string, unknown>;
   const configRef = configDoc(configKey);
   await db().runTransaction(async tx => {
     const existing = (await tx.get(configRef)).data();
@@ -379,7 +381,7 @@ export const updatePlatformConfig = domainCall('updatePlatformConfig', async (re
       Object.entries(existing).filter(([field]) => !['key', 'version', 'updatedBy', 'updatedAt'].includes(field))
     ) : null;
     tx.set(configRef, {
-      ...parsed.data,
+      ...value,
       key: configKey,
       version: (existing?.version || 0) + 1,
       updatedBy: superAdminUid,
@@ -395,7 +397,7 @@ export const updatePlatformConfig = domainCall('updatePlatformConfig', async (re
       correlationId,
       result: 'SUCCESS',
       beforeSummary: before,
-      afterSummary: { configKey, ...parsed.data },
+      afterSummary: { configKey, ...value },
     });
   });
 
