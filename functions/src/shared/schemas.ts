@@ -26,7 +26,7 @@ export const SubmitDoctorProfileSchema = z.object({
 export const CreateOrganizationSchema = z.object({
   legalName: z.string().min(2).max(150),
   displayName: z.string().min(2).max(150),
-  organizationType: z.enum(['hospital', 'clinic', 'nursing_home']),
+  organizationType: z.enum(['hospital', 'clinic', 'nursing_home', 'solo_practice']),
   registrationNumber: z.string().min(2).max(100),
   address: z.string().min(5).max(300),
   city: z.string().min(2).max(100),

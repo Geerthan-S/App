@@ -116,6 +116,7 @@ class DutyRepository {
       'status': data['status'] ?? 'published',
       'notes': data['notes'] ?? '',
       'organizationId': data['organizationId'] ?? '',
+      'organizationType': data['organizationType'],
       'facilityId': data['facilityId'] ?? '',
     };
   }

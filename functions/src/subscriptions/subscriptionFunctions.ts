@@ -17,6 +17,7 @@ import { DomainError } from '../shared/errors';
 import { db, nowTimestamp, sanitizeCorrelationId } from '../shared/firestoreHelpers';
 import { DocIdSchema } from '../shared/schemas';
 import { getBusinessConfig, isFlagEnabled } from '../shared/businessConfig';
+import { BUSINESS_FLAG_KEYS } from '../shared/platformConfig';
 import { requireAuth, requireAdmin, requireStepUpAuth } from '../security/guards';
 import { stageAudit } from '../audit/auditLogger';
 import { subscriptionCharges } from '../payments/charges';
@@ -134,8 +135,7 @@ export const getBusinessFeatures = domainCall('getBusinessFeatures', async (requ
     getBusinessConfig('subscription_policy'),
     getBusinessConfig('payment_policy'),
     getBusinessConfig('last_minute_policy'),
-    Promise.all(['premium_enabled', 'last_minute_enabled', 'channels_enabled', 'channels_media_enabled', 'ai_assistant_enabled', 'payments_enabled']
-      .map(async key => [key, await isFlagEnabled(key)] as const)),
+    Promise.all(BUSINESS_FLAG_KEYS.map(async key => [key, await isFlagEnabled(key)] as const)),
   ]);
   const on = Object.fromEntries(flags);
   return {

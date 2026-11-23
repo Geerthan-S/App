@@ -33,7 +33,12 @@ export const FEATURE_FLAG_KEYS = [
   'channels_enabled',
   'channels_media_enabled',
   'ai_assistant_enabled',
+  // Trust & safety phase (docs/business/README.md), all off until switched on.
+  'solo_posting_enabled',
 ] as const;
+
+/** Flags the app asks for through getBusinessFeatures (everything outside Phase 2). */
+export const BUSINESS_FLAG_KEYS = FEATURE_FLAG_KEYS.filter(key => !key.startsWith('phase2_'));
 
 /**
  * Retrieves the configured offer expiry duration in hours.

@@ -11,6 +11,7 @@ import { DomainError } from '../shared/errors';
 import { stageAudit } from '../audit/auditLogger';
 import { getBusinessConfig, isFlagEnabled } from '../shared/businessConfig';
 import { notifyPremiumDoctorsOfDuty } from '../subscriptions/earlyAccess';
+import { assertSoloPracticeEligibleInTx } from '../hospitals/soloPractice';
 
 export const MAX_SHIFT_HOURS = 24;
 
@@ -47,6 +48,7 @@ export const createDuty = domainCall('createDuty', async (request: CallableReque
     throw new DomainError('VALIDATION_FAILED', 'Facility does not belong to this organization', correlationId);
   }
   const facility = facilitySnap.data()!;
+  const organizationType = (await db().collection('organizations').doc(data.organizationId).get()).data()?.organizationType ?? null;
 
   const dutyRef = db().collection('duties').doc();
   const dutyId = dutyRef.id;
@@ -55,6 +57,8 @@ export const createDuty = domainCall('createDuty', async (request: CallableReque
   batch.set(dutyRef, {
     dutyId,
     organizationId: data.organizationId,
+    // Lets doctors see when an individual doctor, not a hospital, posted the duty.
+    organizationType,
     facilityId: data.facilityId,
     facilityName: facility.name,
     city: facility.city,
@@ -128,6 +132,7 @@ export const publishDuty = domainCall('publishDuty', async (request: CallableReq
     if (!orgSnap.exists || orgSnap.data()?.verificationState !== 'approved') {
       throw new DomainError('HOSPITAL_NOT_VERIFIED', 'Hospital must be verified before publishing duties', correlationId);
     }
+    await assertSoloPracticeEligibleInTx(tx, orgSnap.data(), correlationId);
     if (new Date(duty.schedule.startAt).getTime() <= Date.now()) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'Duty start time must be in the future', correlationId);
     }

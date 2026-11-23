@@ -591,6 +591,7 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
                   Text(
                     [
                       if (duty['isVerifiedOrg'] == true) 'Verified facility',
+                      if (duty['organizationType'] == 'solo_practice') 'Posted by an individual doctor',
                       if (department.isNotEmpty) department,
                       if (location.isNotEmpty) location,
                     ].join(' · '),

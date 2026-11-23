@@ -545,7 +545,7 @@ class _HospitalDashboardScreenState
                             ),
                             Text(
                               _selectedOrg?['verificationState'] == 'approved'
-                                  ? 'Verified hospital'
+                                  ? (_selectedOrg?['organizationType'] == 'solo_practice' ? 'Verified doctor' : 'Verified hospital')
                                   : 'Verification pending',
                               style: AppTypography.bodySmall(
                                 _selectedOrg?['verificationState'] == 'approved'

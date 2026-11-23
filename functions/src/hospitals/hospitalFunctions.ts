@@ -12,6 +12,7 @@ import { DomainError } from '../shared/errors';
 import { z } from 'zod';
 import { stageAudit } from '../audit/auditLogger';
 import { verificationEvidenceRequired, testingModeNotice } from '../shared/runtime';
+import { SOLO_PRACTICE, createSoloPractice } from './soloPractice';
 
 export const createOrganizationDraft = domainCall('createOrganizationDraft', async (request: CallableRequest) => {
   const uid = requireAuth(request);
@@ -20,6 +21,10 @@ export const createOrganizationDraft = domainCall('createOrganizationDraft', asy
   const parsed = CreateOrganizationSchema.safeParse(request.data);
   if (!parsed.success) {
     throw new DomainError('VALIDATION_FAILED', 'Invalid organization details', correlationId, parsed.error.flatten().fieldErrors);
+  }
+
+  if (parsed.data.organizationType === SOLO_PRACTICE) {
+    return createSoloPractice(uid, parsed.data, correlationId);
   }
 
   const orgRef = db().collection('organizations').doc();
@@ -101,6 +106,7 @@ export const getMyOrganizations = domainCall('getMyOrganizations', async (reques
       city: data.city,
       verificationState: data.verificationState,
       verificationCaseId: data.verificationCaseId,
+      verificationBasis: data.verificationBasis ?? null,
       memberRole: member.data()?.role,
     };
   }));

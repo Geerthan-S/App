@@ -22,6 +22,7 @@ import { logAudit, stageAudit } from '../audit/auditLogger';
 import { CorrelationField, parseOrThrow, toIso } from '../admin/adminShared';
 import { deviceTokenId } from '../notifications/deviceTokenFunctions';
 import { NOTIFICATION_CATEGORIES } from '../notifications/preferences';
+import { soloPracticeId } from '../hospitals/soloPractice';
 
 /** Assignment states that still commit the doctor or the hospital to a shift. */
 const ACTIVE_ASSIGNMENT_STATUSES = ['selected', 'confirmed', 'in_progress', 'active'];
@@ -149,7 +150,10 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
   const memberships = orgIds.length
     ? await db().getAll(...orgIds.map(id => db().collection('organizations').doc(id).collection('members').doc(uid)))
     : [];
-  const ownsActive = memberships.some(m => m.exists && m.data()?.role === 'owner' &&
+  // A solo practice is the doctor themself: it closes with the account instead of blocking it.
+  const ownSolo = soloPracticeId(uid);
+  const soloMembership = memberships.find(m => m.exists && m.ref.parent.parent?.id === ownSolo);
+  const ownsActive = memberships.some(m => m.exists && m !== soloMembership && m.data()?.role === 'owner' &&
     (m.data()?.status === undefined || m.data()?.status === 'active'));
   if (ownsActive) {
     throw new DomainError('INVALID_STATE_TRANSITION',
@@ -158,6 +162,21 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
 
   // Writes are chunked: a batch holds at most 500 operations.
   const ops: ((b: WriteBatch) => void)[] = [];
+  if (soloMembership) {
+    const [soloAssignments, soloDuties] = await Promise.all([
+      db().collection('assignments').where('organizationId', '==', ownSolo).where('status', 'in', ACTIVE_ASSIGNMENT_STATUSES).limit(1).get(),
+      db().collection('duties').where('organizationId', '==', ownSolo).where('status', 'in', ['draft', 'early_access', 'published', 'paused']).limit(200).get(),
+    ]);
+    if (!soloAssignments.empty) {
+      throw new DomainError('INVALID_STATE_TRANSITION',
+        'A doctor is booked for a relief duty you posted. Complete or cancel it before deleting your account.', correlationId);
+    }
+    soloDuties.docs.forEach(d => ops.push(b => b.update(d.ref, { status: 'cancelled', cancelledReason: 'ACCOUNT_DELETED', updatedAt: nowTimestamp() })));
+    ops.push(b => b.update(db().collection('organizations').doc(ownSolo), {
+      legalName: 'Deleted user', displayName: 'Closed solo practice', address: '', verificationState: 'suspended',
+      closedAt: nowTimestamp(), updatedAt: nowTimestamp(),
+    }));
+  }
   applications.docs.forEach(a => ops.push(b => b.update(a.ref, {
     status: 'withdrawn', withdrawnReason: 'ACCOUNT_DELETED', version: FieldValue.increment(1), updatedAt: nowTimestamp(),
   })));

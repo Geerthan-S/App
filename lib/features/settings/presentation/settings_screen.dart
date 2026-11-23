@@ -15,6 +15,7 @@ import '../../../core/widgets/language_selector_dialog.dart';
 import '../../../core/widgets/theme_selector_dialog.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../business/presentation/solo_practice_screen.dart' show SoloPracticeEntry;
 import '../../../core/services/push_registration_service.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -75,6 +76,7 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
+            const SoloPracticeEntry(),
 
             const GroupLabel('Notifications'),
             RowGroup(

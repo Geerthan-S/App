@@ -45,6 +45,45 @@ class BusinessRepository {
 
   static Future<void> completeAssignment(String assignmentId) => _call('completeAssignment', {'assignmentId': assignmentId});
 
+  // ── Solo practice ─────────────────────────────────────────
+  static Future<String?> mySoloPracticeId() async {
+    final orgs = (await _call('getMyOrganizations'))['organizations'] as List? ?? const [];
+    for (final org in orgs) {
+      if ((org as Map)['organizationType'] == 'solo_practice') return org['organizationId'] as String?;
+    }
+    return null;
+  }
+
+  /// The server takes the name and registration number from the verified profile.
+  static Future<String> createSoloPractice({required String address, required String city}) async {
+    final result = await _call('createOrganizationDraft', {
+      'organizationType': 'solo_practice',
+      'legalName': 'Solo practice',
+      'displayName': 'Solo practice',
+      'registrationNumber': 'SOLO',
+      'address': address,
+      'city': city,
+    });
+    return result['organizationId'] as String;
+  }
+
+  static Future<void> addFacility({
+    required String organizationId,
+    required String name,
+    required String address,
+    required String city,
+    required double latitude,
+    required double longitude,
+  }) =>
+      _call('addFacility', {
+        'organizationId': organizationId,
+        'name': name,
+        'address': address,
+        'city': city,
+        'latitude': latitude,
+        'longitude': longitude,
+      });
+
   // ── Plans ─────────────────────────────────────────────────
   static Stream<Map<String, dynamic>?> watchMySubscription() {
     final uid = _uid;

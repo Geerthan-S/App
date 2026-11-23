@@ -24,6 +24,7 @@ import { logAudit, stageAudit } from '../audit/auditLogger';
 import { enqueueNotification } from '../notifications/outbox';
 import { ScheduleInterval } from '../shared/types';
 import { getOfferExpiryHours } from '../shared/platformConfig';
+import { assertSoloPracticeEligibleInTx } from '../hospitals/soloPractice';
 import {
   RESERVING_STATUSES,
   applyRelease,
@@ -94,6 +95,7 @@ export const atomicSelectDoctor = domainCall('atomicSelectDoctor', async (reques
     if (!orgSnap.exists || orgSnap.data()?.verificationState !== 'approved') {
       throw new DomainError('HOSPITAL_NOT_VERIFIED', 'Hospital must be verified to select doctors', correlationId);
     }
+    await assertSoloPracticeEligibleInTx(tx, orgSnap.data(), correlationId);
     if (!appSnap.exists) {
       throw new DomainError('RESOURCE_NOT_FOUND', 'Application not found', correlationId);
     }
