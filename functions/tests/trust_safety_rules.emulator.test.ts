@@ -24,6 +24,9 @@ runWithEmulator('trust and safety rules', () => {
       await db.doc('organizations/o1/staffNotes/n1').set({ text: 'private' });
       await db.doc('withdrawalReviews/w1').set({ organizationId: 'o1', requestedBy: 'staff1' });
       await db.doc('posterStats/o1').set({ withdrawals: 2 });
+      await db.doc('financingRequests/a1').set({ borrowerUid: 'staff1', payeeDoctorId: 'doc1', organizationId: 'o1', status: 'kfs_shown' });
+      await db.doc('financingRequests/a1/private/kfs').set({ borrowerUid: 'staff1', aprPercent: 14 });
+      await db.doc('organizations/o1/members/staff2').set({ role: 'admin', status: 'active' });
       await db.doc('directThreads/doc1_doc2').set({ participants: ['doc1', 'doc2'], lastMessageAtMs: 1 });
       await db.doc('directThreads/doc1_doc2/messages/m1').set({ text: 'private' });
       await db.doc('directThreads/doc1_doc2/members/doc2').set({ lastReadAtMs: 1 });
@@ -101,5 +104,18 @@ runWithEmulator('trust and safety rules', () => {
     await assertFails(as('doc1').doc('userBlocks/doc1').set({ blocked: [] }));
     await assertSucceeds(as('doc1').doc('threadSettings/doc1_doc1_doc2').get());
     await assertFails(as('doc2').doc('threadSettings/doc1_doc1_doc2').get());
+  });
+
+  test('financing: borrower and payee read the request; only the borrower reads the loan terms', async () => {
+    await assertSucceeds(as('staff1').doc('financingRequests/a1').get());
+    await assertSucceeds(as('doc1').doc('financingRequests/a1').get());
+    await assertSucceeds(as('staff1').doc('financingRequests/a1/private/kfs').get());
+    await assertFails(as('doc1').doc('financingRequests/a1/private/kfs').get());
+    for (const other of [as('doc2'), as('staff2'), as('admin1', { isSupportAdmin: true })]) {
+      await assertFails(other.doc('financingRequests/a1').get());
+      await assertFails(other.doc('financingRequests/a1/private/kfs').get());
+    }
+    await assertFails(as('staff1').doc('financingRequests/a1').update({ status: 'disbursed_by_lender' }));
+    await assertFails(as('staff1').doc('financingRequests/a2').set({ borrowerUid: 'staff1' }));
   });
 });

@@ -22,7 +22,7 @@ import { renderAudit } from './views/governance.js';
 import { renderStaff, renderSystemHealth, renderNotifications, renderSupport } from './views/platform.js';
 import { renderMasterConfig, renderCouncils, renderFlags } from './views/config.js';
 import { openAccount } from './views/account.js';
-import { renderCancellations, renderSos, renderWithdrawals, sosAlarm } from './views/trust.js';
+import { renderCancellations, renderFinancing, renderSos, renderWithdrawals, sosAlarm } from './views/trust.js';
 import { renderPayments, renderPlans, renderLastMinute, renderChannelReports, renderBusinessSettings } from './views/business.js';
 
 // ── Sections ──────────────────────────────────────────────
@@ -54,6 +54,7 @@ const NAV = [
     { id: 'last-minute', label: 'Last-Minute Service', icon: 'zap', access: 'admin', render: renderLastMinute },
     { id: 'cancellations', label: 'Cancellations', icon: 'calendar', access: 'admin', render: renderCancellations },
     { id: 'withdrawals', label: 'Withdrawals', icon: 'refresh', access: 'admin', render: renderWithdrawals },
+    { id: 'financing', label: 'Financing', icon: 'landmark', access: 'admin', render: renderFinancing },
     { id: 'channel-reports', label: 'Channel Reports', icon: 'message', access: 'admin', render: renderChannelReports },
   ] },
   { group: 'Governance', items: [

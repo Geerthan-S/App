@@ -30,6 +30,7 @@ export type DomainErrorCode =
   | 'PAYMENT_PROVIDER_NOT_CONFIGURED'
   | 'AI_NOT_CONFIGURED'
   | 'AI_QUOTA_EXCEEDED'
+  | 'LENDING_NOT_CONFIGURED'
   | 'INTERNAL_ERROR';
 
 export class DomainError extends Error {
@@ -88,6 +89,7 @@ export class DomainError extends Error {
       case 'ATTENDANCE_CODE_INVALID':
       case 'PAYMENT_PROVIDER_NOT_CONFIGURED':
       case 'AI_NOT_CONFIGURED':
+      case 'LENDING_NOT_CONFIGURED':
         functionsCode = 'failed-precondition';
         break;
       case 'RATE_LIMITED':

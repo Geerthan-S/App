@@ -22,6 +22,7 @@ import { requireAuth, requireAdmin, requireStepUpAuth } from '../security/guards
 import { stageAudit } from '../audit/auditLogger';
 import { subscriptionCharges } from '../payments/charges';
 import { stageOrder } from '../payments/orders';
+import { isLendingConfigured } from '../lending/lendingProvider';
 import { applyExtension, subscriptionRef } from './subscriptionCore';
 
 const FLAG_FOR_KIND = { premium: 'premium_enabled', ai: 'ai_assistant_enabled' } as const;
@@ -131,7 +132,7 @@ export const releaseEarlyAccessDuties = onSchedule({ schedule: 'every 1 minutes'
 /** What the app shows: which modules are on, plan prices and the standby rules. */
 export const getBusinessFeatures = domainCall('getBusinessFeatures', async (request: CallableRequest) => {
   requireAuth(request);
-  const [subscriptions, payments, lastMinute, withdrawal, cancellation, radiusAlerts, sos, channels, flags] = await Promise.all([
+  const [subscriptions, payments, lastMinute, withdrawal, cancellation, radiusAlerts, sos, channels, lending, flags] = await Promise.all([
     getBusinessConfig('subscription_policy'),
     getBusinessConfig('payment_policy'),
     getBusinessConfig('last_minute_policy'),
@@ -140,6 +141,7 @@ export const getBusinessFeatures = domainCall('getBusinessFeatures', async (requ
     getBusinessConfig('radius_alert_policy'),
     getBusinessConfig('sos_policy'),
     getBusinessConfig('channel_policy'),
+    getBusinessConfig('lending_policy'),
     Promise.all(BUSINESS_FLAG_KEYS.map(async key => [key, await isFlagEnabled(key)] as const)),
   ]);
   const on = Object.fromEntries(flags);
@@ -153,6 +155,9 @@ export const getBusinessFeatures = domainCall('getBusinessFeatures', async (requ
     cancellation,
     radiusAlerts,
     channels: { deleteForEveryoneMinutes: channels.deleteForEveryoneMinutes, maxForwardTargets: channels.maxForwardTargets },
+    lending: {
+      configured: isLendingConfigured(lending), partnerName: lending.partnerName, model: lending.model, grievanceOfficer: lending.grievanceOfficer,
+    },
     sos: { maxEmergencyContacts: sos.maxEmergencyContacts },
   };
 });

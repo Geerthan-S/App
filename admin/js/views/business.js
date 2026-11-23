@@ -386,6 +386,34 @@ function withdrawalCard(entry, canEdit, ctx) {
   return card('Last-minute withdrawals', 'Reasons shown to posters and the approval threshold', form);
 }
 
+function lendingCard(entry, canEdit, ctx) {
+  const { provider, partnerName, model, grievanceOfficer } = entry.value;
+  const partner = h('input', { class: 'input', value: partnerName, maxlength: 120, disabled: !canEdit });
+  const modelSelect = h('select', { class: 'select', disabled: !canEdit },
+    h('option', { value: 'poster_credit_line', selected: model === 'poster_credit_line' }, 'Credit line for the poster'),
+    h('option', { value: 'receivable_purchase', selected: model === 'receivable_purchase' }, 'Receivable purchase'));
+  const name = h('input', { class: 'input', value: grievanceOfficer.name, maxlength: 120, disabled: !canEdit });
+  const email = h('input', { class: 'input', type: 'email', value: grievanceOfficer.email, maxlength: 200, disabled: !canEdit });
+  const phone = h('input', { class: 'input', value: grievanceOfficer.phone, maxlength: 30, disabled: !canEdit });
+  const form = h('form', { novalidate: true },
+    h('div', { class: 'form-grid' },
+      h('div', { class: 'field' }, h('label', {}, 'Lender name'), partner),
+      h('div', { class: 'field' }, h('label', {}, 'Model'), modelSelect),
+      h('div', { class: 'field' }, h('label', {}, 'Grievance officer'), name),
+      h('div', { class: 'field' }, h('label', {}, 'Grievance email'), email),
+      h('div', { class: 'field' }, h('label', {}, 'Grievance phone'), phone)),
+    h('span', { class: 'hint' }, 'No lending provider is connected, so requests are refused whatever is entered here.'),
+    h('div', { class: 'btn-row end' }, h('button', { class: 'btn btn-primary', type: 'submit', disabled: !canEdit }, 'Save')));
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    saveSettings('lending_policy', 'Instant payout', {
+      provider, partnerName: partner.value.trim(), model: modelSelect.value,
+      grievanceOfficer: { name: name.value.trim(), email: email.value.trim(), phone: phone.value.trim() },
+    }, ctx);
+  });
+  return card('Instant payout (lending partner)', 'Partner and grievance officer', form);
+}
+
 function radiusCard(entry, canEdit, ctx) {
   const choices = h('input', { class: 'input', value: entry.value.radiusChoicesKm.join(', '), disabled: !canEdit, maxlength: 60 });
   const fallback = numberInput(entry.value.defaultRadiusKm, canEdit, 1, 100);
@@ -434,7 +462,7 @@ function cancellationCard(entry, canEdit, ctx) {
 
 export async function renderBusinessSettings(root, ctx) {
   const body = h('div', {}, loading());
-  add(root, pageHead('Business Settings', 'Attendance, payments, plans, last-minute service, channels and AI. Validated on the server and audited.'), body);
+  add(root, pageHead('Business Settings', 'Attendance, payments, plans, last-minute service, cancellations, alerts, SOS, chat, lending and AI. Validated on the server and audited.'), body);
   let config;
   try { config = await invoke('getPlatformConfig'); } catch (error) { put(body, errorBox(error, () => ctx.rerender())); return; }
   const { business, canEdit } = config;
@@ -450,6 +478,7 @@ export async function renderBusinessSettings(root, ctx) {
       cancellationCard(business.cancellation_policy, canEdit, ctx),
       policyCard('sos_policy', business.sos_policy, canEdit, ctx),
       policyCard('channel_policy', business.channel_policy, canEdit, ctx),
+      lendingCard(business.lending_policy, canEdit, ctx),
       policyCard('ai_policy', business.ai_policy, canEdit, ctx)),
     h('div', { class: 'section-gap' }, card('Turning modules on', null, h('p', { class: 'muted' },
       'Each module is switched on separately in Feature Flags. Attendance is always on.'))));

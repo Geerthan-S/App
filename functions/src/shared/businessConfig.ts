@@ -125,6 +125,20 @@ export const SosPolicySchema = z.object({
 }).strict();
 export type SosPolicy = z.infer<typeof SosPolicySchema>;
 
+export const LendingPolicySchema = z.object({
+  /** `none` until a regulated lender is integrated (docs/business/lending.md). */
+  provider: z.enum(['none']),
+  partnerName: z.string().trim().max(120),
+  model: z.enum(['poster_credit_line', 'receivable_purchase']),
+  /** Shown to borrowers; the lender's and platform's contact for complaints. */
+  grievanceOfficer: z.object({
+    name: z.string().trim().max(120),
+    email: z.union([z.literal(''), z.string().trim().email().max(200)]),
+    phone: z.string().trim().max(30),
+  }).strict(),
+}).strict();
+export type LendingPolicy = z.infer<typeof LendingPolicySchema>;
+
 export const ChannelPolicySchema = z.object({
   maxMessageLength: z.number().int().min(100).max(4000),
   maxVoiceSeconds: z.number().int().min(10).max(600),
@@ -207,6 +221,12 @@ export const BUSINESS_DEFAULTS = {
     deleteForEveryoneMinutes: 60,
     maxForwardTargets: 5,
   } as ChannelPolicy,
+  lending_policy: {
+    provider: 'none',
+    partnerName: '',
+    model: 'poster_credit_line',
+    grievanceOfficer: { name: '', email: '', phone: '' },
+  } as LendingPolicy,
   ai_policy: {
     model: 'gpt-4o-mini',
     freeQuestions: 1,
@@ -226,6 +246,7 @@ export const BUSINESS_CONFIG_SCHEMAS: Record<BusinessConfigKey, z.AnyZodObject> 
   cancellation_policy: CancellationPolicySchema,
   sos_policy: SosPolicySchema,
   channel_policy: ChannelPolicySchema,
+  lending_policy: LendingPolicySchema,
   ai_policy: AiPolicySchema,
 };
 

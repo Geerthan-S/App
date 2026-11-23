@@ -1,6 +1,7 @@
 /**
- * Trust and safety: SOS, last-minute withdrawals and booking cancellations. Every decision goes through an
- * audited, server-authorized callable.
+ * Trust and safety: SOS, last-minute withdrawals, booking cancellations and
+ * the read-only financing list. Every decision goes through an audited,
+ * server-authorized callable.
  */
 
 import { h, icon, badge, fmtDateTime, fmtRelative, humanize, add } from '../core/dom.js';
@@ -234,4 +235,29 @@ export async function renderCancellations(root, ctx) {
       { label: 'Shift', render: r => fmtRelative(r.shift?.startAt) },
       { label: 'Status', render: r => badge(r.status) },
     ], data.requests, { onRow: r => openCancellation(r, () => ctx.rerender()), emptyTitle: 'Nothing here' })));
+}
+
+// ── Financing (read only) ─────────────────────────────────
+const MODEL_LABEL = { poster_credit_line: 'Credit line for the poster', receivable_purchase: 'Receivable purchase' };
+
+export async function renderFinancing(root, ctx) {
+  const data = await invoke('listFinancingRequests');
+  const officer = data.grievanceOfficer || {};
+  add(root,
+    pageHead('Financing', 'Instant payouts arranged with the lending partner. Read only: the lender decides, pays and collects.', refreshButton(ctx)),
+    data.configured ? null : h('div', { class: 'alert alert-info' },
+      'No lending partner is connected. Posters see "Coming soon" and every request is refused. See docs/business/lending.md.'),
+    data.enabled ? null : h('div', { class: 'alert alert-warn' }, 'Instant payout is off (Feature Flags → lending_enabled).'),
+    h('div', { class: 'grid grid-2' },
+      card('Partner', 'Business Settings → Instant payout', dl([['Lender', data.partnerName || 'None'], ['Model', MODEL_LABEL[data.model] || data.model]])),
+      card('Grievance officer', 'Shown to borrowers', dl([['Name', officer.name], ['Email', officer.email], ['Phone', officer.phone]]))),
+    h('div', { class: 'section-gap' }, card(null, null, table([
+      { label: 'Booking', render: f => cellMain(f.assignmentId, MODEL_LABEL[f.model] || f.model) },
+      { label: 'Amount', render: f => inr(f.amountPaise) },
+      { label: 'Borrower', render: f => cellMain(f.borrowerUid, f.organizationId) },
+      { label: 'Doctor', render: f => f.payeeDoctorId },
+      { label: 'Lender told', render: f => (f.workNotification ? (f.workNotification.sent ? 'Yes' : humanize(f.workNotification.reason)) : '—') },
+      { label: 'Status', render: f => badge(f.status) },
+      { label: 'Requested', render: f => fmtRelative(f.createdAt) },
+    ], data.requests, { emptyTitle: 'No financing requests' }))));
 }

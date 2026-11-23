@@ -407,6 +407,22 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Financing with a lending partner: the borrower and the paid doctor follow it. The Key Fact
+    // Statement holds the borrower's loan terms, so only the borrower reads it.
+    match /financingRequests/{assignmentId} {
+      allow read: if isAuthenticated() && (
+        resource == null ||
+        resource.data.borrowerUid == request.auth.uid ||
+        resource.data.payeeDoctorId == request.auth.uid
+      );
+      allow write: if false;
+
+      match /private/{docId} {
+        allow read: if isAuthenticated() && (resource == null || resource.data.borrowerUid == request.auth.uid);
+        allow write: if false;
+      }
+    }
+
     // Direct messages: only the two participants. Staff see a message only when it is reported.
     function isThreadParticipant(threadId) {
       return isAuthenticated() &&

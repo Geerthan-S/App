@@ -150,6 +150,12 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
     throw new DomainError('INVALID_STATE_TRANSITION',
       'You have an upcoming or active duty. Complete or cancel it before deleting your account.', correlationId);
   }
+  const openLoan = await db().collection('financingRequests').where('borrowerUid', '==', uid)
+    .where('status', 'in', ['accepted', 'work_completed', 'disbursed_by_lender', 'defaulted']).limit(1).get();
+  if (!openLoan.empty) {
+    throw new DomainError('INVALID_STATE_TRANSITION',
+      'You have an instant payout with the lending partner that is not closed yet. Contact support before deleting your account.', correlationId);
+  }
   const orgIds: string[] = Array.isArray(user.data()?.organizationIds) ? user.data()!.organizationIds : [];
   const memberships = orgIds.length
     ? await db().getAll(...orgIds.map(id => db().collection('organizations').doc(id).collection('members').doc(uid)))

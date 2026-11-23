@@ -139,3 +139,6 @@ export {
   setEmergencyContacts, triggerSos, updateSosLocation, cancelSos, listSosIncidents, acknowledgeSos, resolveSos,
 } from './sos/sosFunctions';
 export { sosTrack } from './sos/sosTrack';
+
+// Instant payout through a regulated lender: platform side only, no provider connected.
+export { requestInstantPayout, acceptKfs, onAssignmentFinancing, listFinancingRequests } from './lending/lendingFunctions';

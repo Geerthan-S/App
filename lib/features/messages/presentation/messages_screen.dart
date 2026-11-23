@@ -15,6 +15,7 @@ import '../../chat/presentation/chats_screen.dart' show ChatButton;
 import '../../business/data/cancellation_repository.dart' show BookingSide;
 import '../../business/presentation/attendance_scanner_screen.dart';
 import '../../business/presentation/booking_cancellation.dart';
+import '../../business/presentation/booking_financing.dart';
 import '../../safety/presentation/sos_button.dart';
 
 class MessagesScreen extends StatelessWidget {
@@ -656,6 +657,16 @@ class _AssignmentTileState extends State<_AssignmentTile> {
                 ),
               ),
             ],
+
+            // Paid by a lending partner, when the poster arranged it
+            if (isConfirmed || isCompleted)
+              _ActionIndent(
+                child: BookingFinancing(
+                  assignmentId: widget.assignment['assignmentId'] as String,
+                  status: status,
+                  side: BookingSide.doctor,
+                ),
+              ),
 
             // Completed: review
             if (isCompleted) ...[

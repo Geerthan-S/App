@@ -16,6 +16,7 @@ import '../../../core/widgets/ui_kit.dart';
 import '../data/business_repository.dart';
 import '../data/cancellation_repository.dart' show BookingSide;
 import 'booking_cancellation.dart';
+import 'booking_financing.dart';
 import 'hospital_payments_screen.dart';
 
 class HospitalShiftsSection extends StatelessWidget {
@@ -170,6 +171,7 @@ class _ShiftCard extends StatelessWidget {
                 amount: terms['amount'] as num? ?? 0,
                 side: BookingSide.poster,
               ),
+              BookingFinancing(assignmentId: assignmentId, status: status, side: BookingSide.poster),
             ],
           );
         },
