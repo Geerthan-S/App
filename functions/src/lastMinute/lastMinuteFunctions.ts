@@ -21,7 +21,9 @@ import { enqueueNotification } from '../notifications/outbox';
 import { assignmentEvent } from '../assignments/assignmentLifecycle';
 import { confirmationCharges } from '../payments/charges';
 import { orderRef, stageOrder, transitionOrder } from '../payments/orders';
-import { indiaDateOf, lastMinuteEligibility, startSearch } from './lastMinuteCore';
+import { indiaDateOf, lastMinuteEligibility, searchDeadlineIso, startSearch } from './lastMinuteCore';
+import { needsApproval } from './withdrawalRules';
+import { posterStatsRef } from './posterStats';
 
 const BLOCKING_INTERVAL_STATUSES = ['selected', 'confirmed', 'in_progress'];
 const standbyRef = (uid: string) => db().collection('standbyPool').doc(uid);
@@ -79,15 +81,34 @@ export const requestLastMinuteConfirmation = domainCall('requestLastMinuteConfir
   if (!initial.exists) throw new DomainError('RESOURCE_NOT_FOUND', 'Duty not found', correlationId);
   await requireOrgPermission(uid, initial.data()!.organizationId, 'manageDuties', correlationId);
 
-  const [policy, payments] = await Promise.all([getBusinessConfig('last_minute_policy'), getBusinessConfig('payment_policy')]);
+  const [policy, payments, withdrawalPolicy, withdrawalsOn] = await Promise.all([
+    getBusinessConfig('last_minute_policy'), getBusinessConfig('payment_policy'),
+    getBusinessConfig('withdrawal_policy'), isFlagEnabled('last_minute_withdrawal_enabled'),
+  ]);
   const breakdown = confirmationCharges(policy.confirmationChargeInr, payments.gstRatePercent);
   const orderId = `lastminute_${dutyId.data}_${Date.now()}`;
 
   const result = await db().runTransaction(async tx => {
-    const dutySnap = await tx.get(dutyRef);
+    const [dutySnap, statsSnap] = await Promise.all([tx.get(dutyRef), tx.get(posterStatsRef(initial.data()!.organizationId))]);
     const duty = dutySnap.data()!;
     const eligible = lastMinuteEligibility(duty, policy);
     if (!eligible.ok) throw new DomainError('INVALID_STATE_TRANSITION', eligible.reason, correlationId);
+
+    // Too many recent withdrawals: staff approve before anything is charged.
+    if (withdrawalsOn && needsApproval(statsSnap.data()?.withdrawalTimestamps, withdrawalPolicy)) {
+      tx.update(dutyRef, {
+        lastMinute: {
+          status: 'pending_approval', orderId: null, requestedBy: uid, requestedAtIso: new Date().toISOString(),
+          totalPaise: breakdown.totalPaise, matchedDoctorIds: [], deadlineAt: searchDeadlineIso(duty.schedule.startAt, policy),
+        },
+        updatedAt: nowTimestamp(),
+      });
+      stageAudit(tx, {
+        actorId: uid, actorRole: 'hospital_staff', action: 'LAST_MINUTE_APPROVAL_NEEDED', targetType: 'duties',
+        targetId: dutyId.data, reasonCode: 'WITHDRAWAL_THRESHOLD', correlationId, result: 'SUCCESS',
+      });
+      return { status: 'pending_approval' };
+    }
 
     tx.update(dutyRef, {
       lastMinute: {
@@ -118,8 +139,8 @@ export const requestLastMinuteConfirmation = domainCall('requestLastMinuteConfir
   });
 
   return {
-    success: true, dutyId: dutyId.data, orderId: breakdown.totalPaise === 0 ? null : orderId, status: result.status, breakdown,
-    instructions: payments.provider === 'manual' ? payments.manualInstructions : '',
+    success: true, dutyId: dutyId.data, orderId: result.status === 'awaiting_payment' ? orderId : null, status: result.status, breakdown,
+    instructions: payments.provider === 'manual' && result.status === 'awaiting_payment' ? payments.manualInstructions : '',
     terms: 'Best effort: if no doctor accepts before the search closes, the full amount is refunded.',
   };
 }, { requireConsent: true });
@@ -288,6 +309,10 @@ export const notifyStandbyPool = async (dutyId: string): Promise<number> => {
   if (duty?.lastMinute?.status !== 'searching') return 0;
   const pool = await db().collection('standbyPool').where('dates', 'array-contains', duty.lastMinute.serviceDate).limit(500).get();
   const batch = db().batch();
+  // Who was alerted, so a withdrawal can tell the same doctors. Server-only: the standby list is private.
+  batch.set(db().collection('lastMinuteAlerts').doc(dutyId), {
+    dutyId, orderId: duty.lastMinute.orderId ?? null, doctorIds: pool.docs.map(d => d.id), alertedAt: nowTimestamp(),
+  });
   pool.docs.forEach(doc => {
     enqueueNotification(batch, {
       dedupeKey: `last_minute_offer_${dutyId}_${doc.id}`,
@@ -321,6 +346,23 @@ export const closeLastMinuteSearches = onSchedule({ schedule: 'every 5 minutes',
     .get();
   for (const doc of due.docs) {
     await closeSearch(doc.id);
+  }
+  // Requests staff did not decide in time lapse without a charge.
+  const undecided = await db().collection('duties')
+    .where('lastMinute.status', '==', 'pending_approval')
+    .where('lastMinute.deadlineAt', '<=', new Date().toISOString())
+    .limit(100)
+    .get();
+  for (const doc of undecided.docs) {
+    await db().runTransaction(async tx => {
+      const snap = await tx.get(doc.ref);
+      if (snap.data()?.lastMinute?.status !== 'pending_approval') return;
+      tx.update(doc.ref, { 'lastMinute.status': 'rejected', 'lastMinute.decision': 'lapsed', updatedAt: nowTimestamp() });
+      stageAudit(tx, {
+        actorId: 'system:last-minute', actorRole: 'system', action: 'LAST_MINUTE_APPROVAL_LAPSED', targetType: 'duties',
+        targetId: doc.id, reasonCode: 'NOT_DECIDED_IN_TIME', correlationId: `lm_lapse_${doc.id}`, result: 'SUCCESS',
+      });
+    });
   }
 });
 
@@ -388,7 +430,7 @@ export const listLastMinuteRequests = domainCall('listLastMinuteRequests', async
   const correlationId = sanitizeCorrelationId(request.data?.correlationId);
   requireAdmin(request, correlationId);
   const snap = await db().collection('duties')
-    .where('lastMinute.status', 'in', ['awaiting_payment', 'searching', 'refund_due', 'matched'])
+    .where('lastMinute.status', 'in', ['pending_approval', 'awaiting_payment', 'searching', 'refund_due', 'matched'])
     .limit(200)
     .get();
   return {

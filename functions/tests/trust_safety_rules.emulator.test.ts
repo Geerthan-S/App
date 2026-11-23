@@ -1,0 +1,44 @@
+/** Firestore rules for the trust and safety phase, against the emulator. */
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { assertFails, initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
+
+const runWithEmulator = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
+
+runWithEmulator('trust and safety rules', () => {
+  let env: RulesTestEnvironment;
+
+  beforeAll(async () => {
+    const [host, port] = process.env.FIRESTORE_EMULATOR_HOST!.split(':');
+    env = await initializeTestEnvironment({
+      projectId: 'demo-healthforce',
+      firestore: { host, port: Number(port), rules: readFileSync(resolve(__dirname, '../../firestore.rules'), 'utf8') },
+    });
+  });
+
+  beforeEach(async () => {
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await db.doc('organizations/o1/members/staff1').set({ role: 'owner', status: 'active' });
+      await db.doc('organizations/o1/staffNotes/n1').set({ text: 'private' });
+      await db.doc('withdrawalReviews/w1').set({ organizationId: 'o1', requestedBy: 'staff1' });
+      await db.doc('posterStats/o1').set({ withdrawals: 2 });
+      await db.doc('lastMinuteAlerts/d1').set({ doctorIds: ['doc1'] });
+    });
+  });
+
+  afterAll(async () => { await env.cleanup(); });
+
+  const as = (uid: string, token: Record<string, unknown> = {}) => env.authenticatedContext(uid, token).firestore();
+
+  test('withdrawal reviews, poster counters, alert lists and staff notes are server-only', async () => {
+    for (const uid of ['staff1', 'doc1']) {
+      await assertFails(as(uid).doc('withdrawalReviews/w1').get());
+      await assertFails(as(uid).doc('posterStats/o1').get());
+      await assertFails(as(uid).doc('lastMinuteAlerts/d1').get());
+      await assertFails(as(uid).doc('organizations/o1/staffNotes/n1').get());
+    }
+    await assertFails(as('staff1').doc('posterStats/o1').set({ withdrawals: 0 }));
+  });
+});

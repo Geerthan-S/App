@@ -146,6 +146,13 @@ class BusinessRepository {
   static Future<Map<String, dynamic>> requestLastMinute(String dutyId) =>
       _call('requestLastMinuteConfirmation', {'dutyId': dutyId});
 
+  static Future<Map<String, dynamic>> withdrawLastMinute(String dutyId, {required String reasonCode, String? details}) =>
+      _call('withdrawLastMinuteRequest', {
+        'dutyId': dutyId,
+        'reasonCode': reasonCode,
+        if (details != null && details.isNotEmpty) 'details': details,
+      });
+
   static Future<Map<String, dynamic>> acceptLastMinute(String dutyId) => _call('acceptLastMinuteDuty', {'dutyId': dutyId});
 
   /// Duties currently searching the standby list. The server checks the date when accepting.

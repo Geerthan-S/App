@@ -35,6 +35,7 @@ export const FEATURE_FLAG_KEYS = [
   'ai_assistant_enabled',
   // Trust & safety phase (docs/business/README.md), all off until switched on.
   'solo_posting_enabled',
+  'last_minute_withdrawal_enabled',
 ] as const;
 
 /** Flags the app asks for through getBusinessFeatures (everything outside Phase 2). */

@@ -18,7 +18,11 @@ export const PLATFORM_TIME_ZONE = 'Asia/Kolkata';
 export const indiaDateOf = (iso: string | number): string =>
   new Date(iso).toLocaleDateString('en-CA', { timeZone: PLATFORM_TIME_ZONE });
 
-export type LastMinuteStatus = 'awaiting_payment' | 'searching' | 'matched' | 'refund_due' | 'refunded';
+export type LastMinuteStatus =
+  | 'pending_approval' | 'awaiting_payment' | 'searching' | 'matched' | 'refund_due' | 'refunded' | 'withdrawn' | 'rejected';
+
+/** A finished request that does not stop the hospital from asking again. */
+const REREQUESTABLE: LastMinuteStatus[] = ['refunded', 'withdrawn'];
 
 /** Whether a duty qualifies for the service right now. Returns the reason when it does not. */
 export const lastMinuteEligibility = (
@@ -35,7 +39,8 @@ export const lastMinuteEligibility = (
     return { ok: false, reason: `Only duties starting within ${policy.windowHours} hours qualify` };
   }
   const existing = duty.lastMinute?.status as LastMinuteStatus | undefined;
-  if (existing && existing !== 'refunded') return { ok: false, reason: 'A confirmation request already exists for this duty' };
+  if (existing === 'rejected') return { ok: false, reason: 'HealthForce staff did not approve this request' };
+  if (existing && !REREQUESTABLE.includes(existing)) return { ok: false, reason: 'A confirmation request already exists for this duty' };
   return { ok: true };
 };
 

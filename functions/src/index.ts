@@ -117,3 +117,8 @@ export {
   closeChannel, getChannelInvite,
 } from './channels/channelFunctions';
 export { askAssistant, getAssistantStatus } from './ai/aiFunctions';
+
+// Trust and safety phase (docs/business/): withdrawals of last-minute requests.
+export {
+  withdrawLastMinuteRequest, checkWithdrawalReposts, decideLastMinuteApproval, listWithdrawalReviews, decideWithdrawalReview,
+} from './lastMinute/withdrawalFunctions';

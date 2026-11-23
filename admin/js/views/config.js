@@ -232,6 +232,7 @@ const FLAG_LABELS = {
   channels_enabled: ['Community channels', 'Doctors create and join discussion channels.'],
   channels_media_enabled: ['Voice notes & images in channels', 'Adds Storage cost; switch off if it gets expensive.'],
   ai_assistant_enabled: ['AI assistant', 'OpenAI-backed clinical assistant. Needs OPENAI_API_KEY on the server.'],
+  last_minute_withdrawal_enabled: ['Withdraw last-minute requests', 'Posters can withdraw before a doctor matches, with a full refund; frequent withdrawers need approval.'],
   solo_posting_enabled: ['Relief duties by individual doctors', 'A verified doctor can post a relief duty for their own shift.'],
 };
 

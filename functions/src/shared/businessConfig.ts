@@ -68,6 +68,26 @@ export const LastMinutePolicySchema = z.object({
 }).strict();
 export type LastMinutePolicy = z.infer<typeof LastMinutePolicySchema>;
 
+export const WithdrawalReasonSchema = z.object({
+  code: z.string().regex(/^[a-z0-9_]{2,40}$/),
+  label: z.string().trim().min(2).max(80),
+  requiresDetails: z.boolean(),
+  /** `repost_check` is also checked automatically for a similar new duty. */
+  verification: z.enum(['repost_check', 'manual']),
+}).strict();
+export type WithdrawalReason = z.infer<typeof WithdrawalReasonSchema>;
+
+export const WithdrawalPolicySchema = z.object({
+  reasons: z.array(WithdrawalReasonSchema).min(1).max(12)
+    .refine(reasons => new Set(reasons.map(r => r.code)).size === reasons.length, 'Duplicate reason code'),
+  /** After this many withdrawals in the window, the next request needs staff approval. */
+  approvalThreshold: z.object({
+    count: z.number().int().min(1).max(50),
+    windowDays: z.number().int().min(1).max(365),
+  }).strict(),
+}).strict();
+export type WithdrawalPolicy = z.infer<typeof WithdrawalPolicySchema>;
+
 export const ChannelPolicySchema = z.object({
   maxMessageLength: z.number().int().min(100).max(4000),
   maxVoiceSeconds: z.number().int().min(10).max(600),
@@ -111,6 +131,16 @@ export const BUSINESS_DEFAULTS = {
     confirmationChargeInr: 100,
     searchCloseMinutesBeforeStart: 60,
   } as LastMinutePolicy,
+  withdrawal_policy: {
+    reasons: [
+      { code: 'found_doctor_elsewhere', label: 'Found a doctor elsewhere', requiresDetails: true, verification: 'manual' },
+      { code: 'no_longer_needed', label: 'No longer needed', requiresDetails: false, verification: 'manual' },
+      { code: 'posted_by_mistake', label: 'Posted by mistake', requiresDetails: false, verification: 'repost_check' },
+      { code: 'management_cancelled', label: 'Management cancelled the shift', requiresDetails: false, verification: 'manual' },
+      { code: 'other', label: 'Other', requiresDetails: true, verification: 'manual' },
+    ],
+    approvalThreshold: { count: 3, windowDays: 30 },
+  } as WithdrawalPolicy,
   channel_policy: {
     maxMessageLength: 2000,
     maxVoiceSeconds: 120,
@@ -130,6 +160,7 @@ export const BUSINESS_CONFIG_SCHEMAS: Record<BusinessConfigKey, z.AnyZodObject> 
   payment_policy: PaymentPolicySchema,
   subscription_policy: SubscriptionPolicySchema,
   last_minute_policy: LastMinutePolicySchema,
+  withdrawal_policy: WithdrawalPolicySchema,
   channel_policy: ChannelPolicySchema,
   ai_policy: AiPolicySchema,
 };

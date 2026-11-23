@@ -112,6 +112,11 @@ service cloud.firestore {
         allow read: if isOrgMember(orgId) || isVerifier();
         allow write: if false;
       }
+
+      // Notes staff keep about a poster; never shown to the organization.
+      match /staffNotes/{noteId} {
+        allow read, write: if false;
+      }
     }
 
     // =========================================================================
@@ -400,6 +405,19 @@ service cloud.firestore {
     match /standbyPool/{uid} {
       allow read: if isOwner(uid);
       allow write: if false;
+    }
+
+    // Withdrawals: reviews, poster counters and alert lists are staff-only, read through callables.
+    match /withdrawalReviews/{reviewId} {
+      allow read, write: if false;
+    }
+
+    match /posterStats/{organizationId} {
+      allow read, write: if false;
+    }
+
+    match /lastMinuteAlerts/{dutyId} {
+      allow read, write: if false;
     }
 
     match /channels/{channelId} {

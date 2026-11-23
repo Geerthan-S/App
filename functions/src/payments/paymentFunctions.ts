@@ -57,13 +57,18 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
     if (order.provider !== 'manual') {
       throw new DomainError('INVALID_STATE_TRANSITION', 'Only manual-provider orders are recorded by staff', correlationId);
     }
-    if (!ALLOWED_FROM[action].includes(order.status)) {
+    // Money can arrive for a last-minute request that was withdrawn unpaid: record it, then refund it.
+    const lateMoney = action === 'payment_received' && order.type === 'last_minute' && order.status === 'cancelled';
+    if (!ALLOWED_FROM[action].includes(order.status) && !lateMoney) {
       throw new DomainError('INVALID_STATE_TRANSITION', `Cannot record ${action} on an order that is ${order.status}`, correlationId);
     }
 
     // Effect reads happen before any write.
     const subSnap = action === 'payment_received' && order.type === 'subscription' ? await tx.get(subscriptionRef(order.payerUid)) : null;
-    const dutySnap = action === 'payment_received' && order.type === 'last_minute' ? await tx.get(db().collection('duties').doc(order.dutyId)) : null;
+    const dutySnap = order.type === 'last_minute' && order.dutyId ? await tx.get(db().collection('duties').doc(order.dutyId)) : null;
+    // A duty can hold a newer request than this order's; only touch the request this order paid for.
+    const lastMinute = dutySnap?.data()?.lastMinute;
+    const ownsRequest = lastMinute?.orderId === orderId && lastMinute?.status !== 'withdrawn';
 
     const record: MoneyRecord = {
       reference, method, recordedBy: staffUid, amountPaise: order.totalPaise, atIso: new Date().toISOString(),
@@ -79,8 +84,7 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
           note = `Plan active until ${until}`;
         }
         if (dutySnap?.exists) {
-          const lm = dutySnap.data()!.lastMinute;
-          const stillOpen = lm?.orderId === orderId && lm?.status === 'awaiting_payment' &&
+          const stillOpen = ownsRequest && lastMinute?.status === 'awaiting_payment' &&
             new Date(searchDeadlineIso(dutySnap.data()!.schedule.startAt, lastMinutePolicy)).getTime() > Date.now() &&
             (dutySnap.data()!.remainingHeadcount ?? 0) > 0;
           if (stillOpen) {
@@ -88,10 +92,13 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
             note = 'Search started';
           } else {
             // Paid too late to search: refund straight away.
-            tx.update(dutySnap.ref, { 'lastMinute.status': 'refund_due', updatedAt: nowTimestamp() });
-            transitionOrder(tx, orderId, 'refund_due', { kind: 'refund_due', amountPaise: order.totalPaise, actorId: staffUid, details: { reason: 'PAID_AFTER_SEARCH_WINDOW' } });
+            if (ownsRequest) tx.update(dutySnap.ref, { 'lastMinute.status': 'refund_due', updatedAt: nowTimestamp() });
+            transitionOrder(tx, orderId, 'refund_due', {
+              kind: 'refund_due', amountPaise: order.totalPaise, actorId: staffUid,
+              details: { reason: lateMoney ? 'PAID_AFTER_WITHDRAWAL' : 'PAID_AFTER_SEARCH_WINDOW' },
+            });
             to = 'refund_due';
-            note = 'Paid after the search window: marked for refund';
+            note = lateMoney ? 'The request was withdrawn: marked for refund' : 'Paid after the search window: marked for refund';
           }
         }
         break;
@@ -104,8 +111,8 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
         to = 'refunded';
         const amount = order.refundAmountPaise ?? order.totalPaise;
         transitionOrder(tx, orderId, to, { kind: 'refund_sent', amountPaise: amount, actorId: staffUid, details: { reference, method } }, { refund: { ...record, amountPaise: amount } });
-        if (order.type === 'last_minute' && order.dutyId) {
-          tx.update(db().collection('duties').doc(order.dutyId), { 'lastMinute.status': 'refunded', updatedAt: nowTimestamp() });
+        if (dutySnap?.exists && ownsRequest) {
+          tx.update(dutySnap.ref, { 'lastMinute.status': 'refunded', updatedAt: nowTimestamp() });
         }
         break;
       }

@@ -149,6 +149,7 @@ class HospitalRepository {
       'qualificationRequired': d['qualificationRequired'] ?? '',
       'experienceMinYears': d['experienceMinYears'] ?? 0,
       'notes': d['notes'] ?? '',
+      'lastMinute': d['lastMinute'],
     };
   }
 

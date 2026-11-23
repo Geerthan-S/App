@@ -55,7 +55,9 @@ function recordMoney(order, action, label, onDone) {
 
 function openOrder(order, onDone) {
   const modal = openModal({ title: order.description || 'Payment order', subtitle: order.orderId, wide: true });
-  const actions = NEXT_ACTIONS[order.status] || [];
+  // Money can still arrive for a last-minute request that was withdrawn unpaid.
+  const actions = order.status === 'cancelled' && order.type === 'last_minute' ?
+    [['payment_received', 'Record late payment (refunds it)']] : NEXT_ACTIONS[order.status] || [];
   modal.body.append(
     dl([
       ['Status', badge(order.status)], ['Type', humanize(order.type)], ['Provider', humanize(order.provider)],
@@ -292,6 +294,70 @@ function plansCard(entry, canEdit, ctx) {
   return card('Plans & early access', 'Prices are changeable any time', form);
 }
 
+/** Saves one settings block after confirmation. */
+async function saveSettings(key, title, value, ctx) {
+  const ok = await actionDialog({
+    title: `Save ${title.toLowerCase()} settings?`, message: 'Applies immediately and is recorded in the audit trail.',
+    reason: false, notes: false, confirmLabel: 'Save',
+    onConfirm: () => invoke('updatePlatformConfig', { configKey: key, configValue: value }),
+  });
+  if (ok) { toast('Saved.'); ctx.rerender(); }
+}
+
+const numberInput = (value, canEdit, min, max) =>
+  h('input', { class: 'input', type: 'number', min, max, step: 'any', value: String(value ?? ''), disabled: !canEdit });
+
+/** Editable rows with add and remove; `build` returns { node, read }. */
+function rowsEditor(items, canEdit, build, makeNew, addLabel) {
+  const list = h('div', {});
+  const rows = new Set();
+  const addRow = item => {
+    const row = build(item);
+    rows.add(row);
+    const wrap = h('div', { class: 'form-grid section-gap' }, row.node,
+      canEdit ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { rows.delete(row); wrap.remove(); } }, icon('x'), 'Remove') : null);
+    list.append(wrap);
+  };
+  items.forEach(addRow);
+  const node = h('div', {}, list,
+    canEdit ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => addRow(makeNew()) }, icon('plus'), addLabel) : null);
+  return { node, read: () => [...rows].map(r => r.read()) };
+}
+
+function withdrawalCard(entry, canEdit, ctx) {
+  const { reasons, approvalThreshold } = entry.value;
+  const count = numberInput(approvalThreshold.count, canEdit, 1, 50);
+  const days = numberInput(approvalThreshold.windowDays, canEdit, 1, 365);
+  const editor = rowsEditor(reasons, canEdit, reason => {
+    const label = h('input', { class: 'input', value: reason.label, maxlength: 80, disabled: !canEdit });
+    const details = h('input', { type: 'checkbox', checked: reason.requiresDetails, disabled: !canEdit });
+    const check = h('select', { class: 'select', disabled: !canEdit },
+      h('option', { value: 'manual', selected: reason.verification === 'manual' }, 'Staff review'),
+      h('option', { value: 'repost_check', selected: reason.verification === 'repost_check' }, 'Staff review + repost check'));
+    return {
+      node: [h('div', { class: 'field' }, h('label', {}, 'Reason'), label), h('div', { class: 'field' }, h('label', {}, 'Verification'), check),
+        h('label', { class: 'check' }, details, 'Needs an explanation')],
+      read: () => ({
+        code: reason.code || label.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40),
+        label: label.value.trim(), requiresDetails: details.checked, verification: check.value,
+      }),
+    };
+  }, () => ({ code: '', label: '', requiresDetails: false, verification: 'manual' }), 'Add reason');
+  const form = h('form', { novalidate: true },
+    h('div', { class: 'form-grid' },
+      h('div', { class: 'field' }, h('label', {}, 'Approval needed after (withdrawals)'), count),
+      h('div', { class: 'field' }, h('label', {}, 'Within (days)'), days)),
+    editor.node,
+    h('div', { class: 'btn-row end' }, h('button', { class: 'btn btn-primary', type: 'submit', disabled: !canEdit }, 'Save')));
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    saveSettings('withdrawal_policy', 'Withdrawals', {
+      reasons: editor.read(), approvalThreshold: { count: Number(count.value), windowDays: Number(days.value) },
+    }, ctx);
+  });
+  return card('Last-minute withdrawals', 'Reasons shown to posters and the approval threshold', form);
+}
+
 export async function renderBusinessSettings(root, ctx) {
   const body = h('div', {}, loading());
   add(root, pageHead('Business Settings', 'Attendance, payments, plans, last-minute service, channels and AI. Validated on the server and audited.'), body);
@@ -305,6 +371,7 @@ export async function renderBusinessSettings(root, ctx) {
       policyCard('payment_policy', business.payment_policy, canEdit, ctx),
       plansCard(business.subscription_policy, canEdit, ctx),
       policyCard('last_minute_policy', business.last_minute_policy, canEdit, ctx),
+      withdrawalCard(business.withdrawal_policy, canEdit, ctx),
       policyCard('channel_policy', business.channel_policy, canEdit, ctx),
       policyCard('ai_policy', business.ai_policy, canEdit, ctx)),
     h('div', { class: 'section-gap' }, card('Turning modules on', null, h('p', { class: 'muted' },
