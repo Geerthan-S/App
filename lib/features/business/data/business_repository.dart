@@ -122,6 +122,18 @@ class BusinessRepository {
       .snapshots()
       .map((s) => s.docs.map((d) => {'orderId': d.id, ...d.data()}).toList());
 
+  // ── Duty alerts near me (premium) ─────────────────────────
+  static Stream<Map<String, dynamic>?> watchAlertPreferences() {
+    final uid = _uid;
+    if (uid == null) return const Stream.empty();
+    return _db.collection('doctorAlertPrefs').doc(uid).snapshots().map((d) => d.data());
+  }
+
+  static Future<void> setAlertPreferences({required double latitude, required double longitude, required num radiusKm}) =>
+      _call('setDutyAlertPreferences', {'latitude': latitude, 'longitude': longitude, 'radiusKm': radiusKm});
+
+  static Future<void> clearAlertPreferences() => _call('setDutyAlertPreferences', {'clear': true});
+
   // ── Early access duties (premium) ─────────────────────────
   static Stream<List<Map<String, dynamic>>> watchEarlyAccessDuties() => _db
       .collection('duties')

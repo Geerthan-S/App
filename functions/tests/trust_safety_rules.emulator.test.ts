@@ -24,6 +24,8 @@ runWithEmulator('trust and safety rules', () => {
       await db.doc('organizations/o1/staffNotes/n1').set({ text: 'private' });
       await db.doc('withdrawalReviews/w1').set({ organizationId: 'o1', requestedBy: 'staff1' });
       await db.doc('posterStats/o1').set({ withdrawals: 2 });
+      await db.doc('doctorAlertPrefs/doc1').set({ radiusKm: 10 });
+      await db.doc('delayedAlerts/d1_doc1').set({ uid: 'doc1' });
       await db.doc('cancellationRequests/c1').set({ doctorId: 'doc1', organizationId: 'o1', status: 'open' });
       await db.doc('lastMinuteAlerts/d1').set({ doctorIds: ['doc1'] });
     });
@@ -49,5 +51,13 @@ runWithEmulator('trust and safety rules', () => {
     await assertSucceeds(as('admin1', { isSupportAdmin: true }).doc('cancellationRequests/c1').get());
     await assertFails(as('doc2').doc('cancellationRequests/c1').get());
     await assertFails(as('doc1').doc('cancellationRequests/c1').update({ status: 'accepted' }));
+  });
+
+  test('alert preferences are private to the doctor, even from staff', async () => {
+    await assertSucceeds(as('doc1').doc('doctorAlertPrefs/doc1').get());
+    await assertFails(as('doc2').doc('doctorAlertPrefs/doc1').get());
+    await assertFails(as('admin1', { isSupportAdmin: true }).doc('doctorAlertPrefs/doc1').get());
+    await assertFails(as('doc1').doc('doctorAlertPrefs/doc1').set({ radiusKm: 50 }));
+    await assertFails(as('doc1').doc('delayedAlerts/d1_doc1').get());
   });
 });

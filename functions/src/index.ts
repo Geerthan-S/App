@@ -104,6 +104,7 @@ export {
 // confirmation, community channels and the AI assistant.
 export { issueAttendanceCode, scanAttendanceCode, acknowledgeAttendance } from './attendance/attendanceFunctions';
 export { recordPaymentAction, listPaymentOrders, syncDutyBookingOrder } from './payments/paymentFunctions';
+export { setDutyAlertPreferences, releaseDelayedAlerts } from './subscriptions/alertPreferences';
 export {
   requestSubscription, grantSubscription, listSubscribers, releaseEarlyAccessDuties, getBusinessFeatures,
 } from './subscriptions/subscriptionFunctions';

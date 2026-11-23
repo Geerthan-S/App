@@ -22,6 +22,7 @@ import { logAudit, stageAudit } from '../audit/auditLogger';
 import { CorrelationField, parseOrThrow, toIso } from '../admin/adminShared';
 import { deviceTokenId } from '../notifications/deviceTokenFunctions';
 import { NOTIFICATION_CATEGORIES } from '../notifications/preferences';
+import { alertPrefsRef } from '../subscriptions/earlyAccess';
 import { soloPracticeId } from '../hospitals/soloPractice';
 
 /** Assignment states that still commit the doctor or the hospital to a shift. */
@@ -46,7 +47,7 @@ const docs = (snaps: DocumentSnapshot[]) => snaps.map(s => ({ id: s.id, ...(plai
 export const exportMyData = domainCall('exportMyData', async (request: CallableRequest) => {
   const uid = requireAuth(request);
   const correlationId = sanitizeCorrelationId(request.data?.correlationId);
-  const [user, doctor, applications, assignments, feedback, inbox, savedSearches, consent] = await Promise.all([
+  const [user, doctor, applications, assignments, feedback, inbox, savedSearches, consent, alertPrefs] = await Promise.all([
     db().collection('users').doc(uid).get(),
     db().collection('doctors').doc(uid).get(),
     db().collectionGroup('applications').where('doctorId', '==', uid).limit(500).get(),
@@ -55,6 +56,7 @@ export const exportMyData = domainCall('exportMyData', async (request: CallableR
     db().collection('inboxNotifications').where('userId', '==', uid).limit(500).get(),
     db().collection('savedSearches').where('uid', '==', uid).limit(50).get(),
     db().collection('auditLogs').where('actorId', '==', uid).where('action', '==', 'CONSENT_ACCEPTED').limit(20).get(),
+    alertPrefsRef(uid).get(),
   ]);
   const auth = await getAuth().getUser(uid).catch(() => null);
 
@@ -79,6 +81,7 @@ export const exportMyData = domainCall('exportMyData', async (request: CallableR
     feedbackWritten: docs(feedback.docs),
     notifications: docs(inbox.docs),
     savedSearches: docs(savedSearches.docs),
+    dutyAlertPreferences: alertPrefs.exists ? plain(alertPrefs.data()) : null,
     consentRecords: consent.docs.map(d => ({ consentVersion: d.data().afterSummary?.consentVersion, at: toIso(d.data().createdAt) })),
   };
 }, { rateLimit: { limit: 3, windowSeconds: 86400 } });
@@ -185,6 +188,7 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
   })));
   devices.docs.forEach(d => ops.push(b => b.update(d.ref, { enabled: false, disabledReason: 'ACCOUNT_DELETED', updatedAt: nowTimestamp() })));
   searches.docs.forEach(s => ops.push(b => b.delete(s.ref)));
+  ops.push(b => b.delete(alertPrefsRef(uid)));
   const doctorRef = db().collection('doctors').doc(uid);
   if ((await doctorRef.get()).exists) {
     ops.push(b => b.update(doctorRef, {

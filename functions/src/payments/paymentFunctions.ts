@@ -84,7 +84,7 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
         to = 'paid';
         transitionOrder(tx, orderId, to, { kind: 'payment_received', amountPaise: order.totalPaise, actorId: staffUid, details: { reference, method } }, { payment: record, paidAt: nowTimestamp() });
         if (subSnap) {
-          const until = applyExtension(tx, order.payerUid, subSnap, order.plan.kind, order.plan.durationMonths, `order:${orderId}`);
+          const until = applyExtension(tx, order.payerUid, subSnap, order.plan.kind, order.plan.durationMonths, `order:${orderId}`, order.plan.planId);
           note = `Plan active until ${until}`;
         }
         if (dutySnap?.exists) {

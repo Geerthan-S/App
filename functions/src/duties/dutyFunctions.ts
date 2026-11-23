@@ -11,6 +11,7 @@ import { DomainError } from '../shared/errors';
 import { stageAudit } from '../audit/auditLogger';
 import { getBusinessConfig, isFlagEnabled } from '../shared/businessConfig';
 import { notifyPremiumDoctorsOfDuty } from '../subscriptions/earlyAccess';
+import { dutyGeoFields } from './dutyGeo';
 import { assertSoloPracticeEligibleInTx } from '../hospitals/soloPractice';
 
 export const MAX_SHIFT_HOURS = 24;
@@ -62,6 +63,7 @@ export const createDuty = domainCall('createDuty', async (request: CallableReque
     facilityId: data.facilityId,
     facilityName: facility.name,
     city: facility.city,
+    ...dutyGeoFields(facility),
     department: data.department,
     specialtyId: data.specialtyId,
     specialtyName: data.specialtyName,

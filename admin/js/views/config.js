@@ -234,6 +234,7 @@ const FLAG_LABELS = {
   ai_assistant_enabled: ['AI assistant', 'OpenAI-backed clinical assistant. Needs OPENAI_API_KEY on the server.'],
   last_minute_withdrawal_enabled: ['Withdraw last-minute requests', 'Posters can withdraw before a doctor matches, with a full refund; frequent withdrawers need approval.'],
   mutual_cancellation_enabled: ['Mutual cancellation of bookings', 'A confirmed booking is cancelled only when both sides agree or staff decide. Off: either side cancels at once, as before.'],
+  radius_alerts_enabled: ['Duty alerts near me', 'Premium doctors choose a place and radius; alerts show the distance and respect plan head starts.'],
   solo_posting_enabled: ['Relief duties by individual doctors', 'A verified doctor can post a relief duty for their own shift.'],
 };
 

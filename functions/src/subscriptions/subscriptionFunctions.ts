@@ -47,7 +47,7 @@ export const requestSubscription = domainCall('requestSubscription', async (requ
   const result = await db().runTransaction(async tx => {
     const subSnap = await tx.get(subscriptionRef(uid));
     if (breakdown.totalPaise === 0) {
-      const until = applyExtension(tx, uid, subSnap, plan.kind, plan.durationMonths, `free_plan:${plan.planId}`);
+      const until = applyExtension(tx, uid, subSnap, plan.kind, plan.durationMonths, `free_plan:${plan.planId}`, plan.planId);
       return { status: 'active', until, orderId: null };
     }
     stageOrder(tx, {
@@ -131,12 +131,13 @@ export const releaseEarlyAccessDuties = onSchedule({ schedule: 'every 1 minutes'
 /** What the app shows: which modules are on, plan prices and the standby rules. */
 export const getBusinessFeatures = domainCall('getBusinessFeatures', async (request: CallableRequest) => {
   requireAuth(request);
-  const [subscriptions, payments, lastMinute, withdrawal, cancellation, flags] = await Promise.all([
+  const [subscriptions, payments, lastMinute, withdrawal, cancellation, radiusAlerts, flags] = await Promise.all([
     getBusinessConfig('subscription_policy'),
     getBusinessConfig('payment_policy'),
     getBusinessConfig('last_minute_policy'),
     getBusinessConfig('withdrawal_policy'),
     getBusinessConfig('cancellation_policy'),
+    getBusinessConfig('radius_alert_policy'),
     Promise.all(BUSINESS_FLAG_KEYS.map(async key => [key, await isFlagEnabled(key)] as const)),
   ]);
   const on = Object.fromEntries(flags);
@@ -148,5 +149,6 @@ export const getBusinessFeatures = domainCall('getBusinessFeatures', async (requ
     lastMinute: { windowHours: lastMinute.windowHours, confirmationChargeInr: lastMinute.confirmationChargeInr },
     withdrawalReasons: withdrawal.reasons.map(({ code, label, requiresDetails }) => ({ code, label, requiresDetails })),
     cancellation,
+    radiusAlerts,
   };
 });

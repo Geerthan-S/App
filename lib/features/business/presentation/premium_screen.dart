@@ -12,6 +12,7 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../duty_marketplace/data/duty_repository.dart';
 import '../data/business_repository.dart';
+import 'duty_alerts_card.dart';
 import 'hospital_payments_screen.dart' show OrderCard;
 
 class PremiumScreen extends StatefulWidget {
@@ -125,6 +126,11 @@ class _PremiumScreenState extends State<PremiumScreen> {
                         const SizedBox(height: AppSpacing.sm),
                       ],
                       const SizedBox(height: AppSpacing.md),
+                    ],
+                    if (premium && BusinessFeatures.isOn(features, 'radius_alerts_enabled')) ...[
+                      const GroupLabel('Duty alerts near me'),
+                      DutyAlertsCard(policy: Map<String, dynamic>.from(features['radiusAlerts'] as Map? ?? const {})),
+                      const SizedBox(height: AppSpacing.lg),
                     ],
                     if (premium) ...[
                       const GroupLabel('Early access duties'),

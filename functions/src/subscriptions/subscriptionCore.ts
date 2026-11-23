@@ -34,7 +34,7 @@ export const extendedUntil = (currentUntil: unknown, months: number, nowMs = Dat
 
 /** Write half of an extension; the caller has already read `snap` in the same transaction. */
 export const applyExtension = (
-  tx: Transaction, uid: string, snap: DocumentSnapshot, kind: SubscriptionKind, months: number, source: string
+  tx: Transaction, uid: string, snap: DocumentSnapshot, kind: SubscriptionKind, months: number, source: string, planId: string | null = null
 ): string => {
   const field = FIELD[kind];
   const until = extendedUntil(snap.data()?.[field], months);
@@ -43,6 +43,8 @@ export const applyExtension = (
     [field]: until,
     // Millisecond copy for Firestore rules, which cannot parse ISO strings.
     [`${field}Ms`]: new Date(until).getTime(),
+    // The latest premium plan decides the alert head start. A staff grant has no plan and keeps the current one.
+    ...(kind === 'premium' && planId ? { premiumPlanId: planId } : {}),
     history: [...((snap.data()?.history as unknown[]) ?? []).slice(-49), { kind, months, source, atIso: new Date().toISOString(), until }],
     updatedAt: nowTimestamp(),
   }, { merge: true });

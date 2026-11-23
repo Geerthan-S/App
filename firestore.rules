@@ -407,6 +407,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Where a premium doctor wants duty alerts: their own location, so nobody else reads it.
+    match /doctorAlertPrefs/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /delayedAlerts/{alertId} {
+      allow read, write: if false;
+    }
+
     // Both sides of a booking follow its cancellation request.
     match /cancellationRequests/{requestId} {
       allow read: if isAuthenticated() && (

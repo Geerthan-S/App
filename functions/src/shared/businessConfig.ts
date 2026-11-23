@@ -47,6 +47,8 @@ export const SubscriptionPlanSchema = z.object({
   priceInr: z.number().min(0).max(100000),
   durationMonths: z.number().int().min(1).max(36),
   active: z.boolean(),
+  /** Head start on radius alerts over plans with a smaller value. Missing or 0: no head start. */
+  alertLeadMinutes: z.number().int().min(0).max(240).optional(),
 }).strict();
 export type SubscriptionPlan = z.infer<typeof SubscriptionPlanSchema>;
 
@@ -57,6 +59,13 @@ export const SubscriptionPolicySchema = z.object({
   earlyAccessMinutes: z.number().int().min(0).max(1440),
 }).strict();
 export type SubscriptionPolicy = z.infer<typeof SubscriptionPolicySchema>;
+
+export const RadiusAlertPolicySchema = z.object({
+  radiusChoicesKm: z.array(z.number().min(1).max(100)).min(1).max(8)
+    .refine(list => new Set(list).size === list.length, 'Duplicate radius'),
+  defaultRadiusKm: z.number().min(1).max(100),
+}).strict();
+export type RadiusAlertPolicy = z.infer<typeof RadiusAlertPolicySchema>;
 
 export const LastMinutePolicySchema = z.object({
   /** A duty counts as last-minute when it starts within this many hours of the request. */
@@ -145,6 +154,10 @@ export const BUSINESS_DEFAULTS = {
     ],
     earlyAccessMinutes: 60,
   } as SubscriptionPolicy,
+  radius_alert_policy: {
+    radiusChoicesKm: [5, 10, 20, 50],
+    defaultRadiusKm: 10,
+  } as RadiusAlertPolicy,
   last_minute_policy: {
     windowHours: 18,
     confirmationChargeInr: 100,
@@ -187,6 +200,7 @@ export const BUSINESS_CONFIG_SCHEMAS: Record<BusinessConfigKey, z.AnyZodObject> 
   attendance_policy: AttendancePolicySchema,
   payment_policy: PaymentPolicySchema,
   subscription_policy: SubscriptionPolicySchema,
+  radius_alert_policy: RadiusAlertPolicySchema,
   last_minute_policy: LastMinutePolicySchema,
   withdrawal_policy: WithdrawalPolicySchema,
   cancellation_policy: CancellationPolicySchema,

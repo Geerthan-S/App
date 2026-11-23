@@ -282,10 +282,13 @@ function plansCard(entry, canEdit, ctx) {
     const price = h('input', { class: 'input', type: 'number', min: 0, value: String(plan.priceInr), disabled: !canEdit });
     const months = h('input', { class: 'input', type: 'number', min: 1, max: 36, value: String(plan.durationMonths), disabled: !canEdit });
     const active = h('input', { type: 'checkbox', checked: plan.active, disabled: !canEdit });
-    return { plan, name, price, months, active, node: h('div', { class: 'form-grid section-gap' },
+    const lead = plan.kind === 'premium' ? h('input', { class: 'input', type: 'number', min: 0, max: 240, value: String(plan.alertLeadMinutes ?? 0), disabled: !canEdit }) : null;
+    return { plan, name, price, months, active, lead, node: h('div', { class: 'form-grid section-gap' },
       h('div', { class: 'field' }, h('label', {}, `${humanize(plan.kind)} plan name`), name),
       h('div', { class: 'field' }, h('label', {}, 'Price (₹, before GST)'), price),
       h('div', { class: 'field' }, h('label', {}, 'Duration (months)'), months),
+      lead ? h('div', { class: 'field' }, h('label', {}, 'Alert head start (minutes)'), lead,
+        h('span', { class: 'hint' }, 'Plans with less head start get duty alerts later by the difference. 0 for all: everyone at once.')) : null,
       h('label', { class: 'check' }, active, 'On sale')) };
   });
   const early = h('input', { class: 'input', type: 'number', min: 0, max: 1440, value: String(policy.earlyAccessMinutes), disabled: !canEdit });
@@ -299,7 +302,8 @@ function plansCard(entry, canEdit, ctx) {
     e.preventDefault();
     const value = {
       earlyAccessMinutes: Number(early.value),
-      plans: rows.map(r => ({ ...r.plan, name: r.name.value.trim(), priceInr: Number(r.price.value), durationMonths: Number(r.months.value), active: r.active.checked })),
+      plans: rows.map(r => ({ ...r.plan, name: r.name.value.trim(), priceInr: Number(r.price.value), durationMonths: Number(r.months.value), active: r.active.checked,
+        ...(r.lead ? { alertLeadMinutes: Number(r.lead.value) } : {}) })),
     };
     const ok = await actionDialog({
       title: 'Save plans and early access?', message: 'New prices apply to new purchases; existing subscribers keep their end dates.',
@@ -375,6 +379,23 @@ function withdrawalCard(entry, canEdit, ctx) {
   return card('Last-minute withdrawals', 'Reasons shown to posters and the approval threshold', form);
 }
 
+function radiusCard(entry, canEdit, ctx) {
+  const choices = h('input', { class: 'input', value: entry.value.radiusChoicesKm.join(', '), disabled: !canEdit, maxlength: 60 });
+  const fallback = numberInput(entry.value.defaultRadiusKm, canEdit, 1, 100);
+  const form = h('form', { novalidate: true },
+    h('div', { class: 'form-grid' },
+      h('div', { class: 'field' }, h('label', {}, 'Radius choices (km, comma separated)'), choices),
+      h('div', { class: 'field' }, h('label', {}, 'Default radius (km)'), fallback)),
+    h('div', { class: 'btn-row end' }, h('button', { class: 'btn btn-primary', type: 'submit', disabled: !canEdit }, 'Save')));
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    saveSettings('radius_alert_policy', 'Duty alerts', {
+      radiusChoicesKm: choices.value.split(',').map(v => Number(v.trim())).filter(v => v > 0), defaultRadiusKm: Number(fallback.value),
+    }, ctx);
+  });
+  return card('Duty alerts near me', 'Distances premium doctors can choose', form);
+}
+
 function cancellationCard(entry, canEdit, ctx) {
   const { compensationTiers, responseWindowMinutes, closeMinutesBeforeStart } = entry.value;
   const windowInput = numberInput(responseWindowMinutes, canEdit, 10, 2880);
@@ -416,6 +437,7 @@ export async function renderBusinessSettings(root, ctx) {
       policyCard('attendance_policy', business.attendance_policy, canEdit, ctx),
       policyCard('payment_policy', business.payment_policy, canEdit, ctx),
       plansCard(business.subscription_policy, canEdit, ctx),
+      radiusCard(business.radius_alert_policy, canEdit, ctx),
       policyCard('last_minute_policy', business.last_minute_policy, canEdit, ctx),
       withdrawalCard(business.withdrawal_policy, canEdit, ctx),
       cancellationCard(business.cancellation_policy, canEdit, ctx),

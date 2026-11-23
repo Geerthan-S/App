@@ -21,6 +21,7 @@ import { stageAudit } from '../audit/auditLogger';
 import { enqueueNotification } from '../notifications/outbox';
 import { CorrelationField, parseOrThrow } from '../admin/adminShared';
 import { MAX_SHIFT_HOURS } from './dutyFunctions';
+import { dutyGeoFields } from './dutyGeo';
 
 const EDITABLE_STATUSES = ['draft', 'published', 'early_access', 'paused'];
 const SEAT_HOLDING_ASSIGNMENTS = ['selected', 'confirmed', 'in_progress', 'active'];
@@ -86,10 +87,13 @@ export const updateDuty = domainCall('updateDuty', async (request: CallableReque
 
   return db().runTransaction(async tx => {
     // ---- reads ----
-    const [dutySnap, seats, openApps] = await Promise.all([
+    const facilityRef = initial.facilityId ?
+      db().collection('organizations').doc(initial.organizationId).collection('facilities').doc(initial.facilityId) : null;
+    const [dutySnap, seats, openApps, facilitySnap] = await Promise.all([
       tx.get(dutyRef),
       tx.get(db().collection('assignments').where('dutyId', '==', dutyId).where('status', 'in', SEAT_HOLDING_ASSIGNMENTS).limit(1)),
       tx.get(dutyRef.collection('applications').where('status', 'in', OPEN_APPLICATIONS).limit(480)), // stays under the 500-write transaction limit
+      facilityRef ? tx.get(facilityRef) : Promise.resolve(null),
     ]);
     const duty = dutySnap.data()!;
 
@@ -122,6 +126,8 @@ export const updateDuty = domainCall('updateDuty', async (request: CallableReque
     // ---- writes ----
     tx.update(dutyRef, {
       ...update,
+      // The facility's pin may have been corrected since the duty was posted.
+      ...(facilitySnap?.exists ? dutyGeoFields(facilitySnap.data()) : {}),
       version: newVersion,
       ...(material.length ? { lastMaterialChangeAt: nowTimestamp(), lastMaterialChangeVersion: newVersion } : {}),
       updatedAt: nowTimestamp(),

@@ -618,7 +618,8 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
                   ),
                   CancellationDisclosure(cancellations: _posterCancellations),
                   const SizedBox(height: 14),
-                  OutlinedButton.icon(
+                  // Shown once the duty carries its facility's map position.
+                  if (duty['geo'] is Map) OutlinedButton.icon(
                     icon: const Icon(Icons.near_me_outlined, size: 16),
                     label: Text(loc.translate('openInMaps')),
                     style: OutlinedButton.styleFrom(
@@ -628,8 +629,8 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
                     ),
                     onPressed: () {
                       LocationService.launchNavigationIntent(
-                        13.0827,
-                        80.2707,
+                        ((duty['geo'] as Map)['latitude'] as num).toDouble(),
+                        ((duty['geo'] as Map)['longitude'] as num).toDouble(),
                         label: duty['facilityName'] as String? ?? '',
                       );
                     },
