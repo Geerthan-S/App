@@ -122,6 +122,8 @@ export const SosPolicySchema = z.object({
   /** An SOS not acknowledged within this time is marked overdue for staff. */
   opsResponseMinutes: z.number().int().min(1).max(60),
   maxEmergencyContacts: z.number().int().min(1).max(10),
+  /** Days after an SOS closes before its positions and phone number are erased. */
+  locationRetentionDays: z.number().int().min(1).max(365),
 }).strict();
 export type SosPolicy = z.infer<typeof SosPolicySchema>;
 
@@ -213,6 +215,7 @@ export const BUSINESS_DEFAULTS = {
     smsProvider: 'none',
     opsResponseMinutes: 5,
     maxEmergencyContacts: 3,
+    locationRetentionDays: 90,
   } as SosPolicy,
   channel_policy: {
     maxMessageLength: 2000,

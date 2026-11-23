@@ -136,7 +136,7 @@ export {
 
 // SOS during a shift and its public tracking page.
 export {
-  setEmergencyContacts, triggerSos, updateSosLocation, cancelSos, listSosIncidents, acknowledgeSos, resolveSos,
+  setEmergencyContacts, triggerSos, updateSosLocation, cancelSos, listSosIncidents, acknowledgeSos, resolveSos, purgeSosLocations,
 } from './sos/sosFunctions';
 export { sosTrack } from './sos/sosTrack';
 

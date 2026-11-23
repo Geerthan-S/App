@@ -233,6 +233,7 @@ const FIELDS = {
   sos_policy: ['SOS', 'Staff response and emergency contacts. Automatic text messages need a DLT-registered provider.', [
     ['opsResponseMinutes', 'Acknowledge within', 'minutes', 'After this an SOS is marked overdue.'],
     ['maxEmergencyContacts', 'Emergency contacts per doctor', 'contacts', ''],
+    ['locationRetentionDays', 'Keep positions after closing', 'days', 'Then positions, phone number and contact results are erased.'],
   ]],
   channel_policy: ['Community channels', 'Limits', [
     ['maxMessageLength', 'Max message length', 'characters', ''],

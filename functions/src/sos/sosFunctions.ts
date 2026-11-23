@@ -13,7 +13,8 @@
 
 import { randomBytes } from 'crypto';
 import type { CallableRequest } from 'firebase-functions/v2/https';
-import { FieldValue } from 'firebase-admin/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { domainCall } from '../shared/callable';
 import { DomainError } from '../shared/errors';
@@ -134,6 +135,7 @@ export const triggerSos = domainCall('triggerSos', async (request: CallableReque
       trackToken,
       trackExpiresAt: new Date(Date.now() + TRACK_HOURS * 3600000).toISOString(),
       smsResults: [],
+      locationsPurged: false,
       timeline: [timelineEntry('doctor', 'triggered')],
       createdAt: nowTimestamp(),
       updatedAt: nowTimestamp(),
@@ -238,6 +240,37 @@ export const cancelSos = domainCall('cancelSos', async (request: CallableRequest
     });
   });
   return { success: true, incidentId, status: 'cancelled' };
+});
+
+// ── Retention ─────────────────────────────────────────────
+
+/** What is left of a closed incident once its personal details are erased: that it happened, when and how it ended. */
+export const PURGED_SOS_FIELDS = {
+  locations: [], trackToken: null, doctorPhone: null, smsResults: [], locationsPurged: true,
+};
+
+export const purgeSosLocationsBefore = async (cutoffMs: number): Promise<number> => {
+  const due = await db().collection('sosIncidents')
+    .where('locationsPurged', '==', false)
+    .where('closedAt', '<=', Timestamp.fromMillis(cutoffMs))
+    .limit(400)
+    .get();
+  if (due.empty) return 0;
+  const batch = db().batch();
+  due.docs.forEach(d => batch.update(d.ref, { ...PURGED_SOS_FIELDS, purgedAt: nowTimestamp() }));
+  stageAudit(batch, {
+    actorId: 'system:retention', actorRole: 'system', action: 'SOS_LOCATIONS_PURGED', targetType: 'sosIncidents', targetId: 'batch',
+    reasonCode: 'RETENTION_PERIOD', correlationId: `sos_purge_${cutoffMs}`, result: 'SUCCESS', afterSummary: { incidents: due.size },
+  });
+  await batch.commit();
+  return due.size;
+};
+
+export const purgeSosLocations = onSchedule({ schedule: 'every day 03:30', timeZone: 'Asia/Kolkata' }, async () => {
+  const { locationRetentionDays } = await getBusinessConfig('sos_policy');
+  const cutoffMs = Date.now() - locationRetentionDays * 86400000;
+  // A full batch may mean more are due.
+  while (await purgeSosLocationsBefore(cutoffMs) === 400);
 });
 
 // ── Staff ─────────────────────────────────────────────────
