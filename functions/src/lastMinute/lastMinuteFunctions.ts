@@ -311,7 +311,7 @@ export const acceptLastMinuteDuty = domainCall('acceptLastMinuteDuty', async (re
 export const notifyStandbyPool = async (dutyId: string): Promise<number> => {
   const duty = (await db().collection('duties').doc(dutyId).get()).data();
   if (duty?.lastMinute?.status !== 'searching') return 0;
-  const pool = await db().collection('standbyPool').where('dates', 'array-contains', duty.lastMinute.serviceDate).limit(500).get();
+  const pool = await db().collection('standbyPool').where('dates', 'array-contains', duty.lastMinute.serviceDate).limit(499).get(); // + the alert list: 500 writes
   const batch = db().batch();
   // Who was alerted, so a withdrawal can tell the same doctors. Server-only: the standby list is private.
   batch.set(db().collection('lastMinuteAlerts').doc(dutyId), {
