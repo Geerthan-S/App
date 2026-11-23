@@ -151,9 +151,14 @@ distances.
 
 Press, five-second countdown, then: the hospital of the shift in progress is
 alerted (past mutes and quiet hours), emergency contacts are texted, staff get a
-sound and badge, and the app sends the position every 30 seconds **while it is
-open** (background location is not requested). Incidents are readable by the
-doctor and support admins only.
+sound and badge, and the app sends the position every 30 seconds. An Android
+foreground service with a visible notification keeps this going with the screen
+off; swiping the app away ends it. Background-location permission is not used.
+Every active member of the hospital is alerted, whatever their role, on the
+high-importance "Safety alerts" channel, and an open app shows a dialog.
+Incidents are readable by the doctor and support admins only.
+
+- **Play Console:** declare the location foreground service (`FOREGROUND_SERVICE_LOCATION`) with a short video of the SOS flow.
 
 - **Text messages: `BLOCKED_EXTERNAL`.** The `none` provider records `SMS_PROVIDER_NOT_CONFIGURED` per contact. To connect one: register the entity, sender header and message template on a DLT portal, sign with a gateway, implement `SmsProvider` (`functions/src/sos/smsProvider.ts`) with its key in Secret Manager, and add it to `sos_policy.smsProvider`. Until then the app offers "Text my emergency contacts" from the phone.
 - The tracking page (`sosTrack?t=…`) shows first name, hospital, last position and time, nothing else. It is gone when the incident closes or after 24 hours.

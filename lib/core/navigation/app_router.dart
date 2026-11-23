@@ -49,7 +49,8 @@ import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/chat/presentation/chats_screen.dart';
 import '../../features/chat/data/chat_repository.dart';
 
-final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
+/// Also used to show an SOS dialog from a push, which has no screen of its own.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Bridges a [Stream] into a [Listenable] so GoRouter re-evaluates its
 /// `redirect` callback whenever Firebase's auth state changes.
@@ -73,7 +74,7 @@ class GoRouterRefreshStream extends ChangeNotifier {
 bool get _firebaseReady => Firebase.apps.isNotEmpty;
 
 final appRouter = GoRouter(
-  navigatorKey: _rootNavigatorKey,
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/login',
   refreshListenable: GoRouterRefreshStream(
     _firebaseReady ? FirebaseAuth.instance.authStateChanges() : const Stream<User?>.empty(),

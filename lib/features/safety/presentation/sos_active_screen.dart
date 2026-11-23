@@ -109,7 +109,7 @@ class _SosActiveScreenState extends State<SosActiveScreen> {
                     const SizedBox(height: 4),
                     Text(
                       isOpen
-                          ? (last == null ? 'Your location has not been shared yet. Turn on location if you can.' : 'Location last sent at ${formatTime(last)}. Keep the app open to keep sending it.')
+                          ? (last == null ? 'Your location has not been shared yet. Turn on location if you can.' : 'Location last sent at ${formatTime(last)}. It keeps being sent with the screen off; do not swipe the app away.')
                           : 'Your location is no longer shared.',
                       style: AppTypography.bodyMedium(isOpen ? Colors.white : colors.textSecondary),
                     ),

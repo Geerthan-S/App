@@ -5,6 +5,7 @@ import {
 import { acknowledgeSos, cancelSos, listSosIncidents, resolveSos, setEmergencyContacts, triggerSos, updateSosLocation } from '../src/sos/sosFunctions';
 import { firstNameOf, renderSosTrack, sosTrack } from '../src/sos/sosTrack';
 import { SMS_NOT_CONFIGURED, sendToContacts } from '../src/sos/smsProvider';
+import { SAFETY_CHANNEL_ID, buildPush, resolveRecipients } from '../src/notifications/outboxWorker';
 import { shouldPush } from '../src/notifications/preferences';
 
 jest.setTimeout(90_000);
@@ -19,6 +20,18 @@ describe('SOS rules', () => {
     const quiet = { mutedCategories: ['general'], quietHours: { enabled: true, start: '00:00', end: '23:59' } };
     expect(shouldPush('sos.triggered', quiet)).toBe(true);
     expect(shouldPush('attendance.check_in', quiet)).toBe(false);
+  });
+
+  test('an SOS push is urgent and on the safety channel; ordinary pushes are not', () => {
+    const sos = buildPush({ eventType: 'sos.triggered', title: 'SOS', body: 'Help', payload: { incidentId: 'i1' } });
+    expect(sos).toMatchObject({
+      android: { priority: 'high', notification: { channelId: SAFETY_CHANNEL_ID } },
+      data: { incidentId: 'i1', eventType: 'sos.triggered' },
+    });
+    expect(buildPush({ eventType: 'cancellation.requested', title: 'a', body: 'b' }).android).toEqual({ priority: 'high' });
+    expect(buildPush({ eventType: 'duty.early_access', title: 'a', body: 'b' }).android).toBeUndefined();
+    // A payload cannot overwrite the event type.
+    expect(buildPush({ eventType: 'chat.message', title: 'a', body: 'b', payload: { eventType: 'sos.triggered' } }).data!.eventType).toBe('chat.message');
   });
 
   test('one failing message does not stop the others, and failures are recorded', async () => {
@@ -87,6 +100,14 @@ describeWithEmulator('SOS', () => {
     expect(again).toMatchObject({ incidentId: result.incidentId, replayed: true });
     expect((await incidentOf(result.incidentId)).locations).toHaveLength(2);
     expect(await alerts('sos.triggered')).toHaveLength(1);
+  });
+
+  test('every active member of the hospital is told, whatever their role; other events keep their audience', async () => {
+    for (const [uid, role, status] of [['own', 'owner', 'active'], ['ops', 'operations', 'active'], ['mem', 'member', 'active'], ['gone', 'admin', 'removed']]) {
+      await db().doc(`organizations/o1/members/${uid}`).set({ role, status });
+    }
+    expect((await resolveRecipients({ targetOrganizationId: 'o1', eventType: 'sos.triggered' })).sort()).toEqual(['mem', 'ops', 'own']);
+    expect(await resolveRecipients({ targetOrganizationId: 'o1', eventType: 'application.submitted' })).toEqual(['own']);
   });
 
   test('works without a shift or a location; refuses non-doctors, other people\'s shifts and a switched-off module', async () => {
