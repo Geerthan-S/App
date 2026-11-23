@@ -6,7 +6,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/constants/city_coordinates.dart';
 import '../../../core/design_system/app_buttons.dart';
 import '../../../core/design_system/app_cards.dart';
 import '../../../core/design_system/app_colors.dart';
@@ -70,6 +69,7 @@ class _SoloPracticeScreenState extends State<SoloPracticeScreen> {
   final _address = TextEditingController();
   final _city = TextEditingController();
   PickedLocation? _pin;
+  bool _pinMissing = false;
   bool _busy = false;
   String? _blocked;
   late final Future<bool> _ready = _openExisting();
@@ -99,21 +99,10 @@ class _SoloPracticeScreenState extends State<SoloPracticeScreen> {
       .docs
       .isNotEmpty;
 
-  Future<void> _pickPin() async {
-    final start = _pin ?? (() {
-      final c = coordinatesOfCity(_city.text);
-      return (latitude: c.$1, longitude: c.$2);
-    })();
-    final picked = await LocationPickerScreen.open(context, title: 'Practice location', initial: start, initialZoom: _pin == null ? 12 : 16);
-    if (picked != null && mounted) setState(() => _pin = picked);
-  }
-
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    if (_pin == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Place the pin on the map first.')));
-      return;
-    }
+    final valid = _form.currentState!.validate();
+    setState(() => _pinMissing = _pin == null);
+    if (!valid || _pin == null) return;
     setState(() {
       _busy = true;
       _blocked = null;
@@ -191,10 +180,14 @@ class _SoloPracticeScreenState extends State<SoloPracticeScreen> {
                 const SizedBox(height: AppSpacing.md),
                 AppTextField(label: 'City', hintText: 'e.g. Chennai', controller: _city, validator: (v) => _required(v, 2)),
                 const SizedBox(height: AppSpacing.md),
-                AppSecondaryButton(
-                  label: _pin == null ? 'Place the pin on the map' : 'Pin placed · change',
-                  icon: _pin == null ? Icons.add_location_alt_outlined : Icons.location_on,
-                  onPressed: _pickPin,
+                PinButton(
+                  pin: _pin,
+                  city: () => _city.text,
+                  missing: _pinMissing,
+                  onPicked: (pin) => setState(() {
+                    _pin = pin;
+                    _pinMissing = false;
+                  }),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppButton(label: 'Continue', isLoading: _busy, onPressed: _busy ? null : _save),

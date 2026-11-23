@@ -39,6 +39,15 @@ export const CreateFacilitySchema = z.object({
   city: z.string().min(2).max(100),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
+  /** True when someone placed the pin; otherwise the position is only the city centre. */
+  pinned: z.boolean().default(false),
+});
+
+export const FacilityLocationSchema = z.object({
+  organizationId: DocIdSchema,
+  facilityId: DocIdSchema,
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
 });
 
 export const CreateDutySchema = z.object({

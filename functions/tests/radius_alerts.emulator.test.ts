@@ -8,6 +8,7 @@ import { dutyGeoFields } from '../src/duties/dutyGeo';
 import { AlertCandidate, alertDelayMinutes, distanceLabel, selectAlertRecipients } from '../src/subscriptions/radiusAlerts';
 import { notifyPremiumDoctorsOfDuty, sweepDelayedAlerts } from '../src/subscriptions/earlyAccess';
 import { setDutyAlertPreferences } from '../src/subscriptions/alertPreferences';
+import { addFacility, setFacilityLocation } from '../src/hospitals/hospitalFunctions';
 import { createDuty } from '../src/duties/dutyFunctions';
 import { updateDuty } from '../src/duties/dutyEditFunctions';
 import { requestSubscription } from '../src/subscriptions/subscriptionFunctions';
@@ -180,5 +181,33 @@ describeWithEmulator('radius alerts', () => {
     await db().doc('organizations/o1/facilities/f1').update({ geo: HOSPITAL });
     await call(updateDuty, 'staff1', { dutyId, expectedVersion: 1, changes: { department: 'Casualty' } });
     expect((await db().doc(`duties/${dutyId}`).get()).data()).toMatchObject({ geo: HOSPITAL, department: 'Casualty' });
+  });
+
+  test('placing a facility pin moves its open duties, not finished ones or other facilities, and is audited', async () => {
+    await db().doc('organizations/o1').set({ displayName: 'City Care', verificationState: 'approved' });
+    await db().doc('organizations/o1/members/staff1').set({ role: 'owner', status: 'active' });
+    await db().doc('organizations/o1/members/near').set({ role: 'recruiter', status: 'active' });
+    const { facilityId } = await call<{ facilityId: string }>(addFacility, 'staff1', {
+      organizationId: 'o1', name: 'Main', address: '1 Gandhi Road', city: 'Chennai', latitude: 13.0827, longitude: 80.2707,
+    });
+    expect((await db().doc(`organizations/o1/facilities/${facilityId}`).get()).data()!.pinned).toBe(false);
+    const duty = (id: string, status: string, f = facilityId) => db().doc(`duties/${id}`).set({ organizationId: 'o1', facilityId: f, status, geo: null, geohash: null });
+    await duty('open', 'published');
+    await duty('draft', 'draft');
+    await duty('done', 'completed');
+    await duty('elsewhere', 'published', 'f9');
+
+    await expectDomainError(call(setFacilityLocation, 'near', { organizationId: 'o1', facilityId, ...HOSPITAL }), 'PERMISSION_DENIED');
+    await expectDomainError(call(setFacilityLocation, 'staff1', { organizationId: 'o1', facilityId: 'nope', ...HOSPITAL }), 'RESOURCE_NOT_FOUND');
+    await expectDomainError(call(setFacilityLocation, 'staff1', { organizationId: 'o1', facilityId, latitude: 95, longitude: 0 }), 'VALIDATION_FAILED');
+    expect(await call(setFacilityLocation, 'staff1', { organizationId: 'o1', facilityId, ...HOSPITAL })).toMatchObject({ dutiesUpdated: 2 });
+    expect((await db().doc(`organizations/o1/facilities/${facilityId}`).get()).data()).toMatchObject({ geo: HOSPITAL, pinned: true });
+    const geoOfDuty = async (id: string) => (await db().doc(`duties/${id}`).get()).data()!.geo;
+    expect(await geoOfDuty('open')).toEqual(HOSPITAL);
+    expect(await geoOfDuty('draft')).toEqual(HOSPITAL);
+    expect(await geoOfDuty('done')).toBeNull();
+    expect(await geoOfDuty('elsewhere')).toBeNull();
+    const audit = await db().collection('auditLogs').where('action', '==', 'FACILITY_LOCATION_SET').get();
+    expect(audit.docs[0].data().beforeSummary.geo).toEqual({ latitude: 13.0827, longitude: 80.2707 });
   });
 });

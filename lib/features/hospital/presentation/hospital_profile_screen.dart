@@ -22,6 +22,7 @@ import '../../../core/design_system/app_inputs.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/services/demo_content_service.dart';
+import '../../../core/widgets/location_picker.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/ui_kit.dart';
@@ -91,22 +92,22 @@ class _HospitalProfileScreenState extends State<HospitalProfileScreen> {
 
   // ── Step 1 ──────────────────────────────────────────────
 
-  Future<void> _createOrganization(Map<String, String> details) => _run(() async {
+  Future<void> _createOrganization(Map<String, String> details, PickedLocation pin) => _run(() async {
         try {
           final created = await _functions.httpsCallable('createOrganizationDraft').call<Map<String, dynamic>>({
             ...details,
             'organizationType': details['organizationType'] ?? 'hospital',
           });
           final orgId = created.data['organizationId'] as String;
-          final coords = coordinatesOfCity(details['city']!);
           // The main facility is where duties are posted; it mirrors the hospital address.
           await _functions.httpsCallable('addFacility').call<Map<String, dynamic>>({
             'organizationId': orgId,
             'name': '${details['displayName']} – Main campus',
             'address': details['address'],
             'city': details['city'],
-            'latitude': coords.$1,
-            'longitude': coords.$2,
+            'latitude': pin.latitude,
+            'longitude': pin.longitude,
+            'pinned': true,
           });
           _selectedId = orgId;
           await _load();
@@ -180,22 +181,50 @@ class _HospitalProfileScreenState extends State<HospitalProfileScreen> {
   Future<void> _addFacility() async {
     final org = _selected;
     if (org == null) return;
-    final data = await showModalBottomSheet<Map<String, String>>(
+    final data = await showModalBottomSheet<Map<String, Object>>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _FacilitySheet(defaultCity: org['city'] as String? ?? ''),
     );
     if (data == null) return;
-    final coords = coordinatesOfCity(data['city']!);
     await _run(() async {
       try {
         await _functions.httpsCallable('addFacility').call<Map<String, dynamic>>({
-          'organizationId': org['organizationId'], ...data, 'latitude': coords.$1, 'longitude': coords.$2,
+          'organizationId': org['organizationId'], ...data, 'pinned': true,
         });
         _toast('Facility added.');
       } catch (e) {
         _toast(callableErrorMessage(e, 'Could not add the facility.'));
+      }
+    });
+  }
+
+  /// Corrects an existing facility; its open duties follow.
+  Future<void> _placePin(String facilityId, Map<String, dynamic> facility) async {
+    final org = _selected;
+    if (org == null) return;
+    final geo = facility['geo'] as Map?;
+    final pinned = facility['pinned'] == true;
+    final city = coordinatesOfCity(facility['city'] as String? ?? '');
+    final picked = await LocationPickerScreen.open(
+      context,
+      title: facility['name'] as String? ?? 'Facility',
+      initial: (
+        latitude: (geo?['latitude'] as num?)?.toDouble() ?? city.$1,
+        longitude: (geo?['longitude'] as num?)?.toDouble() ?? city.$2,
+      ),
+      initialZoom: pinned ? 16 : 12,
+    );
+    if (picked == null) return;
+    await _run(() async {
+      try {
+        await _functions.httpsCallable('setFacilityLocation').call<Map<String, dynamic>>({
+          'organizationId': org['organizationId'], 'facilityId': facilityId, 'latitude': picked.latitude, 'longitude': picked.longitude,
+        });
+        _toast('Pin saved.');
+      } catch (e) {
+        _toast(callableErrorMessage(e, 'Could not save the pin.'));
       }
     });
   }
@@ -242,6 +271,7 @@ class _HospitalProfileScreenState extends State<HospitalProfileScreen> {
                           onUpload: _uploadLicense,
                           onSubmit: _submit,
                           onAddFacility: _addFacility,
+                          onPlacePin: _placePin,
                         ),
                     ],
                   ),
@@ -303,7 +333,7 @@ class TestingModeBanner extends StatelessWidget {
 
 class _DetailsForm extends StatefulWidget {
   final bool busy;
-  final Future<void> Function(Map<String, String>) onSave;
+  final Future<void> Function(Map<String, String>, PickedLocation) onSave;
   const _DetailsForm({required this.busy, required this.onSave});
 
   @override
@@ -318,6 +348,8 @@ class _DetailsFormState extends State<_DetailsForm> {
   final _address = TextEditingController();
   final _city = TextEditingController();
   String _type = 'hospital';
+  PickedLocation? _pin;
+  bool _pinMissing = false;
 
   @override
   void dispose() {
@@ -362,6 +394,16 @@ class _DetailsFormState extends State<_DetailsForm> {
           AppTextField(label: 'Street address', hintText: 'Building, street, area', controller: _address, validator: (v) => _required(v, 5)),
           const SizedBox(height: AppSpacing.md),
           AppTextField(label: 'City', hintText: 'e.g. Chennai', controller: _city, validator: (v) => _required(v, 2)),
+          const SizedBox(height: AppSpacing.md),
+          PinButton(
+            pin: _pin,
+            city: () => _city.text,
+            missing: _pinMissing,
+            onPicked: (pin) => setState(() {
+              _pin = pin;
+              _pinMissing = false;
+            }),
+          ),
           const SizedBox(height: AppSpacing.lg),
           AppButton(
             label: 'Save and continue',
@@ -369,11 +411,13 @@ class _DetailsFormState extends State<_DetailsForm> {
             onPressed: widget.busy
                 ? null
                 : () {
-                    if (!_form.currentState!.validate()) return;
+                    final valid = _form.currentState!.validate();
+                    setState(() => _pinMissing = _pin == null);
+                    if (!valid || _pin == null) return;
                     widget.onSave({
                       'legalName': _legal.text.trim(), 'displayName': _display.text.trim(), 'organizationType': _type,
                       'registrationNumber': _registration.text.trim(), 'address': _address.text.trim(), 'city': _city.text.trim(),
-                    });
+                    }, _pin!);
                   },
           ),
         ]),
@@ -389,6 +433,7 @@ class _Steps extends StatelessWidget {
   final VoidCallback onUpload;
   final VoidCallback onSubmit;
   final VoidCallback onAddFacility;
+  final Future<void> Function(String facilityId, Map<String, dynamic> facility) onPlacePin;
 
   const _Steps({
     super.key,
@@ -398,6 +443,7 @@ class _Steps extends StatelessWidget {
     required this.onUpload,
     required this.onSubmit,
     required this.onAddFacility,
+    required this.onPlacePin,
   });
 
   @override
@@ -491,7 +537,16 @@ class _Steps extends StatelessWidget {
                   ListRow(
                     icon: Icons.location_city_outlined,
                     title: doc.data()['name'] as String? ?? 'Facility',
-                    subtitle: '${doc.data()['address'] ?? ''}, ${doc.data()['city'] ?? ''}',
+                    subtitle: doc.data()['pinned'] == true
+                        ? '${doc.data()['address'] ?? ''}, ${doc.data()['city'] ?? ''}'
+                        : 'Location is approximate. Place the pin so check-in and duty alerts measure correctly.',
+                    iconColor: doc.data()['pinned'] == true ? null : AppColors.amber,
+                    trailing: canManage
+                        ? TextButton(
+                            onPressed: busy ? null : () => onPlacePin(doc.id, doc.data()),
+                            child: Text(doc.data()['pinned'] == true ? 'Move pin' : 'Place pin'),
+                          )
+                        : null,
                   ),
               ]);
             },
@@ -582,6 +637,8 @@ class _FacilitySheetState extends State<_FacilitySheet> {
   final _name = TextEditingController();
   final _address = TextEditingController();
   late final _city = TextEditingController(text: widget.defaultCity);
+  PickedLocation? _pin;
+  bool _pinMissing = false;
 
   @override
   void dispose() {
@@ -610,11 +667,29 @@ class _FacilitySheetState extends State<_FacilitySheet> {
           AppTextField(label: 'City', controller: _city,
               validator: (v) => (v ?? '').trim().length < 2 ? 'Required' : null),
           const SizedBox(height: AppSpacing.md),
+          PinButton(
+            pin: _pin,
+            city: () => _city.text,
+            missing: _pinMissing,
+            onPicked: (pin) => setState(() {
+              _pin = pin;
+              _pinMissing = false;
+            }),
+          ),
+          const SizedBox(height: AppSpacing.md),
           AppButton(
             label: 'Add facility',
             onPressed: () {
-              if (!_form.currentState!.validate()) return;
-              Navigator.pop(context, {'name': _name.text.trim(), 'address': _address.text.trim(), 'city': _city.text.trim()});
+              final valid = _form.currentState!.validate();
+              setState(() => _pinMissing = _pin == null);
+              if (!valid || _pin == null) return;
+              Navigator.pop<Map<String, Object>>(context, {
+                'name': _name.text.trim(),
+                'address': _address.text.trim(),
+                'city': _city.text.trim(),
+                'latitude': _pin!.latitude,
+                'longitude': _pin!.longitude,
+              });
             },
           ),
         ]),

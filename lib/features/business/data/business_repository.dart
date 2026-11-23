@@ -82,6 +82,7 @@ class BusinessRepository {
         'city': city,
         'latitude': latitude,
         'longitude': longitude,
+        'pinned': true,
       });
 
   // ── Plans ─────────────────────────────────────────────────

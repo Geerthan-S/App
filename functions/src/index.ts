@@ -26,7 +26,7 @@ export { submitModerationReport } from './moderation/reportFunctions';
 export { submitDoctorProfile } from './doctors/doctorFunctions';
 
 // Hospitals & Facilities
-export { createOrganizationDraft, addFacility, getMyOrganizations, getHospitalProfile } from './hospitals/hospitalFunctions';
+export { createOrganizationDraft, addFacility, setFacilityLocation, getMyOrganizations, getHospitalProfile } from './hospitals/hospitalFunctions';
 
 // Duties
 export { createDuty, publishDuty } from './duties/dutyFunctions';

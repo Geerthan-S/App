@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../constants/city_coordinates.dart';
 import '../design_system/app_buttons.dart';
 import '../design_system/app_colors.dart';
 import '../design_system/app_spacing.dart';
@@ -119,6 +120,44 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A form button that opens the picker, starting from the typed city.
+class PinButton extends StatelessWidget {
+  final PickedLocation? pin;
+  final String Function() city;
+  final bool missing;
+  final ValueChanged<PickedLocation> onPicked;
+
+  const PinButton({super.key, required this.pin, required this.city, required this.onPicked, this.missing = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSecondaryButton(
+          label: pin == null ? 'Place the pin on the map' : 'Pin placed · change',
+          icon: pin == null ? Icons.add_location_alt_outlined : Icons.location_on,
+          onPressed: () async {
+            final centre = coordinatesOfCity(city());
+            final picked = await LocationPickerScreen.open(
+              context,
+              title: 'Location',
+              initial: pin ?? (latitude: centre.$1, longitude: centre.$2),
+              initialZoom: pin == null ? 12 : 16,
+            );
+            if (picked != null) onPicked(picked);
+          },
+        ),
+        if (missing)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Place the pin: check-in and duty alerts measure from it.', style: AppTypography.bodySmall(AppColors.rose)),
+          ),
+      ],
     );
   }
 }

@@ -143,9 +143,10 @@ it). When a duty opens for early access, those in range are told nearest first
 with the distance; premium doctors without a saved place keep the specialty
 alert. With `alertLeadMinutes` on plans, lower tiers are told later by the
 difference: the outbox delivers a new message at once, so waiting alerts sit in
-`delayedAlerts` and `releaseDelayedAlerts` sends them each minute. Facilities
-registered without a pin use the city centre; place real pins for accurate
-distances.
+`delayedAlerts` and `releaseDelayedAlerts` sends them each minute. Hospitals place
+a pin for each facility; ones registered earlier show "Location is approximate"
+until someone taps **Place pin** (`setFacilityLocation`), which also moves their
+open duties. QR attendance measures from the same pin.
 
 ## SOS
 
