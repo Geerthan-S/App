@@ -45,25 +45,25 @@ firebase deploy --only functions,hosting
 - `serve_admin.js` sends the same security headers as Hosting, so CSP problems show up locally.
 - Tests: `cd functions && npm run test:emulator` (now starts the Auth emulator too).
 
-## 6. Current state of doctor-c7c29 and turning enforcement on
+## 6. Current enforcement and demo-data policy
 
-The first production deploy (2026-10-16) went out with enforcement switched off,
-because the project was still on plain Firebase Auth with MFA disabled and the
-App Check API not enabled. `functions/.env.doctor-c7c29` sets:
+The checked-in project environment now sets `REQUIRE_STAFF_MFA=true`,
+`ENFORCE_APP_CHECK=true`, and `REQUIRE_VERIFICATION_EVIDENCE=true`. Do not deploy
+functions until Identity Platform TOTP and Android Play Integrity setup above is
+complete. With enforcement active, staff without a second factor are denied and
+app calls without valid App Check tokens fail. Approval remains fail-closed
+until uploaded evidence is marked clean by the trusted scanner.
 
-```
-REQUIRE_STAFF_MFA=false
-ENFORCE_APP_CHECK=false
-```
+`ENABLE_DEMO_WORKSPACE=false` keeps demo seeding disabled for the project. The
+backend permits demo seeding in the emulator, or in a deployment that explicitly
+sets `ENABLE_DEMO_WORKSPACE=true`. Before any production deployment, query the
+Admin Portal's demo-workspace status, turn off the remote demo setting, and use
+its audited clear action to remove sample records. Confirm zero sample counts
+after clearing. The source guard prevents new records on deployments without
+the explicit opt-in; it does not delete records already in Firestore.
 
-and the `restrictSignUpProviders` blocking function was not deployed. Nothing is
-weaker than before that deploy; the new rate limits, audit metadata, CSP, CORS
-and report hardening are live.
-
-Once steps 1 and 2 are done:
-1. Set both values to `true` in `functions/.env.doctor-c7c29`.
-2. `firebase deploy --only functions` (this now includes `restrictSignUpProviders`).
-3. Staff sign in once and enroll an authenticator; the portal reads the policy from `getSessionPolicy`.
+After external setup and status/cleanup verification, deploy functions and
+rules, then complete the acceptance steps in `docs/production-readiness.md`.
 
 ## 7. Deploy notes
 

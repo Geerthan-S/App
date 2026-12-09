@@ -14,6 +14,8 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { FieldValue, Timestamp, type DocumentData, type DocumentReference, type WriteBatch } from 'firebase-admin/firestore';
 import { db, nowTimestamp, sanitizeCorrelationId } from '../shared/firestoreHelpers';
 import { domainCall } from '../shared/callable';
+import { isEmulator } from '../shared/runtime';
+import { DomainError } from '../shared/errors';
 import { requireAuth, requireStepUpAuth, requireSuperAdmin, requireAdmin, staffRoleOf } from '../security/guards';
 import { logAudit } from '../audit/auditLogger';
 import { DAY_MS } from '../admin/adminShared';
@@ -26,7 +28,11 @@ import {
 const CONFIG = () => db().collection('configuration').doc('demo_workspace');
 const MINUTE_MS = 60_000;
 
-export const demoWorkspaceEnabled = async (): Promise<boolean> => (await CONFIG().get()).data()?.enabled === true;
+/** Demo content is emulator-only unless a deploy explicitly opts in. */
+const demoWorkspaceAllowed = (): boolean => isEmulator() || process.env.ENABLE_DEMO_WORKSPACE === 'true';
+
+export const demoWorkspaceEnabled = async (): Promise<boolean> =>
+  demoWorkspaceAllowed() && (await CONFIG().get()).data()?.enabled === true;
 
 const ago = (ms: number) => Timestamp.fromMillis(Date.now() - ms);
 const doctorById = new Map(DEMO_DOCTORS.map(d => [d.id, d]));
@@ -178,6 +184,9 @@ export const writeSharedDemoData = async (): Promise<Record<string, number>> => 
 export const seedDemoWorkspace = domainCall('seedDemoWorkspace', async (request: CallableRequest) => {
   const correlationId = sanitizeCorrelationId(request.data?.correlationId);
   const uid = requireSuperAdmin(request, correlationId);
+  if (!demoWorkspaceAllowed()) {
+    throw new DomainError('INVALID_STATE_TRANSITION', 'Demo seeding is disabled for this deployment', correlationId);
+  }
   const counts = await writeSharedDemoData();
   await CONFIG().set({ enabled: true, seededAt: nowTimestamp(), seededBy: uid, updatedAt: nowTimestamp() }, { merge: true });
   await logAudit({
@@ -362,7 +371,8 @@ export const getDemoWorkspaceStatus = domainCall('getDemoWorkspaceStatus', async
     ...DEMO_COLLECTIONS.map(c => db().collection(c).where('isDemo', '==', true).count().get()),
   ]);
   return {
-    enabled: config.data()?.enabled === true,
+    enabled: await demoWorkspaceEnabled(),
+    configured: config.data()?.enabled === true,
     seededAt: config.data()?.seededAt?.toDate?.().toISOString() ?? null,
     counts: Object.fromEntries(DEMO_COLLECTIONS.map((c, i) => [c, counts[i].data().count])),
   };

@@ -305,7 +305,10 @@ service cloud.firestore {
     // Platform settings change only through validated, audited callables
     // (updatePlatformConfig, setFeatureFlag), never by direct client writes.
     match /configuration/{configKey} {
-      allow read: if isAuthenticated();
+      // Configuration contains internal verification and offer policy. Clients
+      // receive only the intentionally public projections through callables or
+      // dedicated public collections.
+      allow read: if isVerifier() || isSupportAdmin();
       allow write: if false;
     }
 

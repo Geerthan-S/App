@@ -102,7 +102,8 @@ runWithEmulator('security hardening', () => {
     await assertFails(admin.doc('configuration/approved_registry_domains').set({ value: ['evil.example'] }));
     await assertFails(admin.doc('featureFlags/phase2_disputes_enabled').set({ enabled: true }));
     await assertFails(admin.doc('appVersions/v9').set({ minimum: true }));
-    await assertSucceeds(fs('doctorA').doc('configuration/offer_policy').get());
+    await assertFails(fs('doctorA').doc('configuration/offer_policy').get());
+    await assertSucceeds(admin.doc('configuration/offer_policy').get());
   });
 
   test('reliability snapshots are private to the doctor and support staff', async () => {

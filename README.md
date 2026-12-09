@@ -9,7 +9,7 @@ A secure, verified, and auditable healthcare workforce marketplace connecting ve
 ---
 
 ## Architecture Summary
-- **Mobile Client:** Flutter Android (Riverpod, Clean Architecture, GoRouter, Firebase SDK).
+- **Mobile Client:** Flutter Android with feature-based screens, GoRouter, Firebase SDK, and Riverpod. Riverpod currently owns app-wide theme/language state and selected screen state; several feature repositories still access Firebase directly.
 - **Backend Services:** Cloud Functions v2 (TypeScript), Cloud Firestore, Cloud Storage, Firebase Cloud Messaging, Firebase App Check, Remote Config.
 - **Admin Portal:** Modular, responsive Browser Web Portal with Firebase Auth and custom claims.
 - **Security & Integrity:** Deny-by-default Security Rules, atomic selection transactions, date-scoped double-booking protection, leased transactional notification outbox, and step-up admin MFA.
@@ -18,33 +18,37 @@ A secure, verified, and auditable healthcare workforce marketplace connecting ve
 
 ## Quick Start Guide
 
-### 1. Local Firebase Emulator Suite
+### 1. Install dependencies
+```sh
+flutter pub get
+cd functions && npm ci && cd ..
+```
+
+### 2. Start Firebase emulators
 ```powershell
-# Run local emulators for Auth, Firestore, Functions, Storage, and Hosting
 npx firebase-tools emulators:start
 ```
 
-### 2. Run Cloud Functions Tests
-```powershell
-cd functions
-npm install
-npm test
+### 3. Run the Flutter client
+```sh
+flutter run -d android --dart-define=USE_FIREBASE_EMULATOR=true
 ```
 
-### 3. Run Flutter Android Client
-```powershell
-flutter pub get
-flutter run -d android --dart-define=USE_FIREBASE_EMULATOR=true
+### 4. Run Cloud Functions checks
+```sh
+cd functions
+npm run build
+npm run test:emulator
 ```
 
 ---
 
 ## Governance & Architecture Documentation
-- [CONSTITUTION.md](file:///a:/Doctor_Workforce/CONSTITUTION.md): Non-negotiable engineering laws.
-- [AGENTS.md](file:///a:/Doctor_Workforce/AGENTS.md): Agent guidelines.
-- [IMPLEMENTATION_STATUS.md](file:///a:/Doctor_Workforce/IMPLEMENTATION_STATUS.md): Milestone progress tracker.
-- [ADR-001](file:///a:/Doctor_Workforce/docs/adr/001-firebase-migration-and-concurrency.md): Firebase migration & concurrency strategy.
-- [State Machines](file:///a:/Doctor_Workforce/docs/architecture/state-machines.md): Detailed lifecycle state machines.
-- [Firestore Model](file:///a:/Doctor_Workforce/docs/architecture/firestore-model.md): Schema & dictionary.
-- [Security Threat Model](file:///a:/Doctor_Workforce/docs/security/threat-model.md): Attack vectors & defenses.
-- [Firestore Rules Matrix](file:///a:/Doctor_Workforce/docs/security/firebase-rule-matrix.md): Access control matrix.
+- [CONSTITUTION.md](CONSTITUTION.md): Non-negotiable engineering laws.
+- [AGENTS.md](AGENTS.md): Agent guidelines.
+- [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md): Milestone progress tracker and current release blockers.
+- [ADR-001](docs/adr/001-firebase-migration-and-concurrency.md): Firebase migration and concurrency strategy.
+- [State Machines](docs/architecture/state-machines.md): Detailed lifecycle state machines.
+- [Firestore Model](docs/architecture/firestore-model.md): Schema and dictionary.
+- [Security Threat Model](docs/security/threat-model.md): Attack vectors and defenses.
+- [Firestore Rules Matrix](docs/security/firebase-rule-matrix.md): Access control matrix.

@@ -1,5 +1,35 @@
 # Implementation Status Matrix
 
+## Safeguard and documentation remediation (2026-11-22)
+
+- `IMPLEMENTED LOCALLY`: production environment now enables staff MFA, App Check,
+  and evidence-required verification. The deploy runbook marks the required
+  Identity Platform, Play Integrity, and malware-scanner setup as release gates.
+- `IMPLEMENTED LOCALLY`: demo workspace is emulator-only by default and requires
+  `ENABLE_DEMO_WORKSPACE=true` for a production deployment. The project env sets
+  it to false. The remote demo flag and records were not inspected or cleared;
+  query the admin status and perform the audited cleanup before launch.
+- `IMPLEMENTED LOCALLY`: direct reads of internal `configuration` documents are
+  restricted to staff claims; clients must use approved callable/public
+  projections. The security matrix and existing rules assertion were updated.
+- `DOCUMENTED`: README setup commands now match the repository, and the client
+  architecture docs describe the current Firebase/Riverpod coupling and a
+  gradual migration direction instead of claiming completed Clean Architecture.
+- `DEPLOYED`: Firestore rules were compiled and released to `doctor-c7c29` on
+  2026-11-22, restricting direct reads of `configuration` to staff claims.
+- `NOT DEPLOYED`: Functions changes and enforcement environment settings remain
+  local. The live project still has all three safeguards disabled. The
+  authenticated admin page reports TOTP is not enabled; deploying the new
+  enforcement values now would block staff and application calls. Live demo
+  status/counts and cleanup remain unverified.
+- `NOT VERIFIED`: no build, tests, or rules emulator were run for this
+  remediation. Firebase CLI access was through `npx`; no active `gcloud`
+  identity is available.
+- `BLOCKED_EXTERNAL`: TOTP, App Check registration, malware scanner provisioning,
+  and production demo-record cleanup/zero-count verification must be completed
+  before release. Do not deploy the stricter enforcement settings until the
+  corresponding Firebase setup is complete.
+
 ## Client review: chat, sample data, hospital onboarding (2026-10-23, branch `phase1-completion`)
 
 - `DEPLOYED` to doctor-c7c29: rules, indexes, 98 functions, admin portal. Sample data turned on (4 sample hospitals, 4 sample doctors, 8 open duties, 5 reviews; audited as `DEMO_WORKSPACE_SEEDED`).
@@ -116,13 +146,17 @@
 
 | Capability | Status | Flag Key | Firestore Collections | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Availability Calendar** | `IMPLEMENTED` | `phase2_availability_enabled` | `availabilityRules`, `availabilityExceptions` | Gated behind disabled feature flag |
-| **Last-Minute Alerts** | `IMPLEMENTED` | `phase2_alerts_enabled` | `dutyMatchCandidates` | Gated behind disabled feature flag |
-| **Duty History & Wallet** | `IMPLEMENTED` | `phase2_history_enabled` | `assignments`, `paymentAcknowledgements` | Professional shift record (non-financial) |
-| **Reliability Dimensions** | `IMPLEMENTED` | `phase2_reliability_enabled` | `reliabilitySnapshots`, `reliabilityDimensions` | Server-calculated operational metrics |
-| **Replacement Engine** | `IMPLEMENTED` | `phase2_replacement_enabled` | `replacementRequests`, `replacementCandidates` | Preserves original assignment history |
-| **Disputes & Appeals** | `IMPLEMENTED` | `phase2_disputes_enabled` | `disputes`, `disputeEvidence`, `appeals` | Single-level appeal with private evidence |
-| **Entitlements Infrastructure** | `IMPLEMENTED` | `phase2_entitlements_enabled` | `plans`, `entitlements`, `entitlementEvents` | Feature gating without pay-to-win matching |
+Re-checked against the code on 2026-12-05. Earlier rows said `IMPLEMENTED` for every module, but four of them have no code at all.
+
+| Capability | Status | Flag Key | Firestore Collections | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Availability Calendar** | `IN_PROGRESS` | `phase2_availability_enabled` | `availabilityRules`, `availabilityExceptions` | One callable (`createAvailabilityRule`); no app UI |
+| **Last-Minute Alerts** | `NOT_STARTED` | none | `dutyMatchCandidates` | No code; saved-search alerts cover part of it |
+| **Duty History & Wallet** | `NOT_STARTED` | none | `assignments`, `paymentAcknowledgements` | Rules entry and type only |
+| **Reliability Dimensions** | `NOT_STARTED` | none | `reliabilitySnapshots`, `reliabilityDimensions` | Rules entry only. Needed for the Phase 1 profile track record (see `docs/product/meeting-2026-12-05-phase1-scope.md`) |
+| **Replacement Engine** | `IN_PROGRESS` | `phase2_replacement_enabled` | `replacementRequests`, `replacementCandidates` | One callable (`requestDutyReplacement`); no candidate matching, no app UI |
+| **Disputes & Appeals** | `IN_PROGRESS` | `phase2_disputes_enabled` | `disputes`, `disputeEvidence`, `appeals` | `openDispute` callable only; verification appeals are separate and done |
+| **Entitlements Infrastructure** | `NOT_STARTED` | none | `plans`, `entitlements`, `entitlementEvents` | No code. Prerequisite for the "assured duty" deposit idea |
 
 ## Local Android Setup Verification (2026-10-02)
 

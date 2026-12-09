@@ -70,3 +70,6 @@ perf/results/
 
 # Emulator-only function settings (never deployed)
 functions/.env.local
+
+# Graphify knowledge-graph output (local, regenerated from source)
+graphify-out/

@@ -27,7 +27,7 @@ All collections default to **DENY**. Direct client access is restricted accordin
 | `moderationReports/{reportId}` | Create report; Read own created reports | Create report; Read own | Denied | Read/Write | Read/Write |
 | `auditLogs/{auditId}` | **DENIED to normal clients** | **DENIED to normal clients** | Denied | Read filtered | Read/Export |
 | `featureFlags/{flag}` | Read enabled flags | Read enabled flags | Read | Read | Read/Write |
-| `configuration/{configKey}` | Read active master configs | Read active master configs | Read | Read | Read/Write |
+| `configuration/{configKey}` | Denied | Denied | Read | Read | Read; writes only through audited callables |
 
 ---
 

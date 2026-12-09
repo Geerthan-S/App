@@ -59,7 +59,19 @@ graph TB
 ---
 
 ## 3. Core Architectural Tenets
-1. **Vertical Slice Implementation**: Every domain capability is built vertically with typed presentation, state notifier / view model, domain entities, remote repository, Cloud Function, Firestore rules, and automated tests.
+1. **Server-Owned Business State**: Sensitive lifecycle state is changed by Cloud Functions and constrained by Firestore/Storage rules. Flutter screens are grouped by feature; repositories currently call Firebase SDKs directly, and Riverpod use is concentrated in app-wide preferences and selected screens. New feature state should be exposed through typed Riverpod providers before expanding direct SDK access.
 2. **Strict Privacy Minimization**: Direct phone numbers and personal emails are never exposed on public marketplace cards. They are resolved on-demand via authenticated server functions only after a confirmed assignment and active contact grant exist.
 3. **Immutability of Historical Facts**: Application snapshots, duty terms snapshots, assignment event streams, and audit logs are append-only and never overwritten when user profiles change.
-4. **Resilient Offline UX**: The Flutter client employs Riverpod and optimistic cache projections for low latency, but server functions always validate canonical state for all mutations.
+4. **Canonical Server Validation**: Firebase client caching can support read continuity, but the app does not yet provide a consistent optimistic/offline mutation layer. Server functions remain authoritative for business mutations; offline write behavior must be defined per feature before it is presented as supported.
+
+## 4. Client architecture status
+
+The current Flutter code is feature-organized, but it is not yet a fully layered
+Clean Architecture implementation. Firebase repositories are commonly static
+classes referenced by presentation widgets, while Riverpod is used mainly for
+theme/language preferences and selected state. This keeps server authorization
+intact, but it couples screens to Firebase and makes isolated presentation and
+domain tests harder. Future feature work should inject repository interfaces
+through Riverpod providers and keep business rules in domain/application
+services. Migrate existing features incrementally when they are changed; avoid a
+large behavior-only rewrite.
