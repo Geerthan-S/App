@@ -115,6 +115,14 @@ const cancelBooking = (
 
   const orderId = `duty_${assignmentId}`;
   const ledgerDetails = { reason: 'MUTUAL_CANCELLATION', cancellationRequestId: input.requestId };
+  // A fee-only order holds none of the doctor's pay, so the fee is refunded and
+  // the compensation is settled between the two sides, as when nothing was paid.
+  if (order?.status === 'paid' && !(Number(order.breakdown?.passThroughPaise) > 0)) {
+    transitionOrder(tx, orderId, 'refund_due', {
+      kind: 'refund_due', amountPaise: order.totalPaise, actorId: input.actorId, details: ledgerDetails,
+    }, { refundAmountPaise: order.totalPaise, compensationPaise: 0 });
+    return input.compensationPaise > 0 ? 'not_collected' : 'none';
+  }
   if (order?.status === 'paid') {
     const refundAmountPaise = Number(order.totalPaise) - input.compensationPaise;
     transitionOrder(tx, orderId, 'refund_due', {

@@ -28,9 +28,11 @@ export const PaymentPolicySchema = z.object({
   /**
    * `manual`: money moves outside the app (UPI / bank transfer) and staff record
    * each payment, payout and refund in the admin portal.
-   * `gateway`: a licensed payment aggregator integration (not configured yet).
+   * `razorpay`: the payer pays the platform's own charges (fee + GST) through
+   * Razorpay Checkout. The doctor's pay never passes through the platform in this
+   * mode: holding it would be payment aggregation, which needs an RBI licence.
    */
-  provider: z.enum(['manual', 'gateway']),
+  provider: z.enum(['manual', 'razorpay']),
   /** Flat platform fee added to each duty booking, in rupees. */
   platformFeeInr: z.number().min(0).max(10000),
   /** GST rate applied to the platform's own charges only. */

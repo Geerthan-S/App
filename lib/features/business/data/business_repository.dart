@@ -45,6 +45,16 @@ class BusinessRepository {
 
   static Future<void> completeAssignment(String assignmentId) => _call('completeAssignment', {'assignmentId': assignmentId});
 
+  // Razorpay Checkout for platform charges; the server verifies every payment.
+  static Future<Map<String, dynamic>> startRazorpayPayment(String orderId) =>
+      _call('startRazorpayPayment', {'orderId': orderId});
+  static Future<Map<String, dynamic>> confirmRazorpayPayment({
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) =>
+      _call('confirmRazorpayPayment', {'orderId': orderId, 'razorpayPaymentId': paymentId, 'razorpaySignature': signature});
+
   // ── Solo practice ─────────────────────────────────────────
   static Future<String?> mySoloPracticeId() async {
     final orgs = (await _call('getMyOrganizations'))['organizations'] as List? ?? const [];

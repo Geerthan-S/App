@@ -29,6 +29,8 @@ export interface DomainCallOptions {
   audience?: CallableAudience;
   /** Overrides the audience's default per-user limit. */
   rateLimit?: RateLimit;
+  /** Secret Manager secrets exposed to this function as environment variables. */
+  secrets?: string[];
 }
 
 /**
@@ -73,6 +75,7 @@ export const domainCall = <T>(
   return onCall({
     enforceAppCheck: audience === 'app' && appCheckEnforced(),
     cors: audience === 'staff' ? STAFF_ORIGINS : true,
+    ...(options.secrets ? { secrets: options.secrets } : {}),
   }, async (request: CallableRequest) => {
     const correlationId = sanitizeCorrelationId(request.data?.correlationId);
     const context = contextFromRawRequest(name, request.rawRequest as never);

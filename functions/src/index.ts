@@ -105,6 +105,7 @@ export {
 // confirmation, community channels and the AI assistant.
 export { issueAttendanceCode, scanAttendanceCode, acknowledgeAttendance } from './attendance/attendanceFunctions';
 export { recordPaymentAction, listPaymentOrders, syncDutyBookingOrder } from './payments/paymentFunctions';
+export { startRazorpayPayment, confirmRazorpayPayment, razorpayWebhook, refundRazorpayOrder } from './payments/razorpay';
 export { setDutyAlertPreferences, releaseDelayedAlerts } from './subscriptions/alertPreferences';
 export {
   requestSubscription, grantSubscription, listSubscribers, releaseEarlyAccessDuties, getBusinessFeatures,

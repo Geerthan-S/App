@@ -166,6 +166,21 @@ describeWithEmulator('mutual cancellation', () => {
     expect((await db().doc('posterStats/o1').get()).data()!.cancellationsByPoster).toBe(1);
   });
 
+  test('a fee-only (Razorpay) order refunds the whole fee; compensation is settled between the sides', async () => {
+    await db().doc('configuration/payment_policy').set({ provider: 'razorpay', platformFeeInr: 49, gstRatePercent: 18, manualInstructions: '' });
+    await flag('payments_enabled');
+    const after = await asgOf();
+    await (syncDutyBookingOrder as unknown as { run: (e: unknown) => Promise<void> }).run({
+      params: { assignmentId: 'a1' }, data: { before: { data: () => ({ ...after, status: 'selected' }) }, after: { data: () => after } },
+    });
+    await db().doc('paymentOrders/duty_a1').update({ status: 'paid', payment: { reference: 'pay_X' } });
+
+    const req = await ask('staff1', { offeredCompensationInr: 800 });
+    const answer = await call<{ compensationStatus: string }>(respondToCancellation, 'doc1', { requestId: req.requestId, accept: true });
+    expect(answer.compensationStatus).toBe('not_collected');
+    expect(await orderOf()).toMatchObject({ status: 'refund_due', refundAmountPaise: 5782, compensationPaise: 0 });
+  });
+
   test('a poster cannot offer less than the policy or more than the duty amount', async () => {
     await expectDomainError(ask('staff1', { offeredCompensationInr: 499 }), 'VALIDATION_FAILED');
     await expectDomainError(ask('staff1', { offeredCompensationInr: 5001 }), 'VALIDATION_FAILED');

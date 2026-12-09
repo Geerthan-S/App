@@ -50,12 +50,11 @@ append-only `ledgerEntries` document.
 reference. Staff record each payment, payout and refund in Admin › Payments.
 Recording a payment also activates a plan or starts a last-minute search.
 
-**Provider `gateway`: `BLOCKED_EXTERNAL`.** Collecting a hospital's money and
-paying it to a doctor is payment aggregation, which in India needs an
-RBI-authorised payment aggregator or bank escrow; the platform cannot pool it
-in its own account. Open-source orchestration (e.g. Juspay Hyperswitch) still
-needs a licensed provider underneath. Choose a provider's marketplace / split
-settlement product, then implement it behind `payment_policy.provider`.
+**Provider `razorpay`.** The payer pays only the platform's own charges (fee +
+GST) through Razorpay Checkout in the app; duty bookings then hold none of the
+doctor's pay (the hospital pays the doctor directly), because collecting it
+would be payment aggregation, which needs an RBI-authorised aggregator. Plans
+are refused (Play Billing territory). Setup: `docs/runbooks/razorpay.md`.
 
 Confirm with a CA before going live: whether the platform acts as an
 intermediary (turnover = fees) or supplies the doctor (GST may apply to the full

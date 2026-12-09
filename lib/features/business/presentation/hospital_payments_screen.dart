@@ -1,5 +1,6 @@
 // A hospital's payment orders: duty bookings and last-minute charges, with the
-// charge breakdown and (in manual mode) the platform's payment instructions.
+// charge breakdown and either a Pay button (Razorpay) or the platform's
+// payment instructions (manual mode).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../data/business_repository.dart';
+import 'razorpay_pay_button.dart';
 
 class HospitalPaymentsScreen extends StatelessWidget {
   final String organizationId;
@@ -86,7 +88,10 @@ class OrderCard extends StatelessWidget {
               Text(formatPaise(order['totalPaise']), style: AppTypography.labelBold(colors.textPrimary)),
             ],
           ),
-          if (status == 'awaiting_payment') ...[
+          if (status == 'awaiting_payment' && order['provider'] == 'razorpay') ...[
+            const SizedBox(height: AppSpacing.sm),
+            RazorpayPayButton(order: order),
+          ] else if (status == 'awaiting_payment') ...[
             const SizedBox(height: AppSpacing.sm),
             Container(
               width: double.infinity,

@@ -59,6 +59,10 @@ export const dutyBookingCharges = (dutyAmountInr: number, platformFeeInr: number
     gstRatePercent
   );
 
+/** The platform fee and GST only; the hospital pays the doctor directly. */
+export const platformFeeCharges = (platformFeeInr: number, gstRatePercent: number): ChargeBreakdown =>
+  build([], [{ code: 'platform_fee', label: 'Platform fee', amountPaise: toPaise(platformFeeInr) }], gstRatePercent);
+
 /** Last-minute confirmation service: the confirmation charge plus GST. */
 export const confirmationCharges = (chargeInr: number, gstRatePercent: number): ChargeBreakdown =>
   build([], [{ code: 'confirmation_charge', label: 'Last-minute confirmation charge', amountPaise: toPaise(chargeInr) }], gstRatePercent);

@@ -90,7 +90,20 @@ function openOrder(order, onDone) {
     order.refundAmountPaise != null && !order.refund ? h('p', { class: 'muted' }, `Refund owed: ${inr(order.refundAmountPaise)}`) : null,
     order.refund ? h('p', { class: 'muted' }, `Refund: ${order.refund.reference} · ${inr(order.refund.amountPaise)}`) : null,
   );
-  if (actions.length && order.provider === 'manual') {
+  if (order.provider === 'razorpay' && order.payment && ['refund_due', 'paid'].includes(order.status)) {
+    modal.showFoot(h('button', {
+      class: 'btn btn-secondary', type: 'button',
+      onclick: async () => {
+        const ok = await actionDialog({
+          title: `Refund ${inr(order.refundAmountPaise ?? order.totalPaise)} through Razorpay?`,
+          message: 'The money goes back to the payer\'s original payment method. This cannot be undone.',
+          reason: false, notes: false, confirmLabel: 'Refund',
+          onConfirm: () => invoke('refundRazorpayOrder', { orderId: order.orderId }),
+        });
+        if (ok) { modal.close(); toast('Refund sent and recorded in the ledger.'); onDone(); }
+      },
+    }, 'Refund via Razorpay'));
+  } else if (actions.length && order.provider === 'manual') {
     modal.showFoot(...actions.map(([action, label]) => h('button', {
       class: `btn ${action === 'cancel' || action === 'refund_sent' ? 'btn-secondary' : 'btn-primary'}`, type: 'button',
       onclick: () => { modal.close(); recordMoney(order, action, label, onDone); },
@@ -108,7 +121,9 @@ export async function renderPayments(root, ctx) {
     pageHead('Payments', 'Duty bookings, plan purchases and last-minute charges. Every movement of money is written to the ledger.',
       h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => ctx.rerender() }, icon('refresh'), 'Refresh')),
     provider === 'manual' ? h('div', { class: 'alert alert-info' },
-      'Manual mode: payers pay by UPI or bank transfer using your instructions, and staff record each payment, payout and refund here. A licensed payment gateway can replace this later.') : null,
+      'Manual mode: payers pay by UPI or bank transfer using your instructions, and staff record each payment, payout and refund here.') :
+      h('div', { class: 'alert alert-info' },
+        'Razorpay mode: hospitals pay the booking fee in the app; payments are confirmed by Razorpay automatically. Refund paid orders from the order.'),
     paymentsOn ? null : h('div', { class: 'alert alert-warn' }, 'Duty-booking payments are off (Feature Flags → payments_enabled). Plan and last-minute orders still appear here.'),
     h('div', { class: 'grid grid-3' },
       card('Collected', 'Paid orders in this list', h('div', { class: 'stat' }, inr(data.totals.paidPaise))),
@@ -221,6 +236,7 @@ const FIELDS = {
     ['checkInOpensMinutesBefore', 'Check-in opens', 'minutes before start', 'Earliest time a check-in code can be shown.'],
   ]],
   payment_policy: ['Payments', 'Fees, GST and payment instructions', [
+    ['provider', 'How payers pay', ['manual', 'razorpay'], 'manual: UPI or bank transfer, recorded by staff. razorpay: Razorpay Checkout in the app for the fee only; the hospital pays the doctor directly.'],
     ['platformFeeInr', 'Platform fee per booking', '₹', 'Added to each duty booking.'],
     ['gstRatePercent', 'GST rate', '%', 'Applied to platform charges only, never to the doctor’s pay.'],
     ['manualInstructions', 'Payment instructions', 'text', 'Shown to payers in manual mode, e.g. your UPI ID.'],
@@ -256,11 +272,13 @@ function policyCard(key, entry, canEdit, ctx) {
   const form = h('form', { novalidate: true },
     h('div', { class: 'form-grid' }, fields.map(([field, label, unit, hint]) => {
       const value = entry.value[field];
-      const input = unit === 'text'
+      const input = Array.isArray(unit)
+        ? h('select', { class: 'select', disabled: !canEdit }, unit.map(o => h('option', { value: o, selected: o === value }, humanize(o))))
+        : unit === 'text'
         ? h('input', { class: 'input', value: value ?? '', disabled: !canEdit, maxlength: 500 })
         : h('input', { class: 'input', type: 'number', step: 'any', value: String(value ?? ''), disabled: !canEdit });
       inputs[field] = [input, unit];
-      return h('div', { class: 'field' }, h('label', {}, `${label}${unit && unit !== 'text' ? ` (${unit})` : ''}`), input,
+      return h('div', { class: 'field' }, h('label', {}, `${label}${unit && unit !== 'text' && !Array.isArray(unit) ? ` (${unit})` : ''}`), input,
         hint ? h('span', { class: 'hint' }, hint) : null);
     })),
     err,
@@ -270,8 +288,9 @@ function policyCard(key, entry, canEdit, ctx) {
     err.hidden = true;
     const value = { ...entry.value };
     for (const [field, [input, unit]] of Object.entries(inputs)) {
-      value[field] = unit === 'text' ? input.value.trim() : Number(input.value);
-      if (unit !== 'text' && !Number.isFinite(value[field])) { err.textContent = 'Enter numbers only.'; err.hidden = false; return; }
+      const isText = unit === 'text' || Array.isArray(unit);
+      value[field] = isText ? input.value.trim() : Number(input.value);
+      if (!isText && !Number.isFinite(value[field])) { err.textContent = 'Enter numbers only.'; err.hidden = false; return; }
     }
     const ok = await actionDialog({
       title: `Save ${title.toLowerCase()} settings?`, message: 'Applies immediately and is recorded in the audit trail.',

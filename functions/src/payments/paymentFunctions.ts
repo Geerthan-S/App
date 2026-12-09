@@ -13,17 +13,18 @@
 
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import type { DocumentData, DocumentSnapshot, Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { domainCall } from '../shared/callable';
 import { DomainError } from '../shared/errors';
 import { db, nowTimestamp, sanitizeCorrelationId } from '../shared/firestoreHelpers';
-import { getBusinessConfig, isFlagEnabled } from '../shared/businessConfig';
+import { getBusinessConfig, isFlagEnabled, type LastMinutePolicy } from '../shared/businessConfig';
 import { requireAdmin, requireStepUpAuth } from '../security/guards';
 import { stageAudit } from '../audit/auditLogger';
 import { enqueueNotification } from '../notifications/outbox';
 import { applyExtension, subscriptionRef } from '../subscriptions/subscriptionCore';
 import { searchDeadlineIso, startSearch } from '../lastMinute/lastMinuteCore';
-import { dutyBookingCharges } from './charges';
+import { dutyBookingCharges, platformFeeCharges } from './charges';
 import { MoneyRecord, OrderStatus, orderRef, stageOrder, transitionOrder } from './orders';
 
 const RecordSchema = z.object({
@@ -39,6 +40,62 @@ const ALLOWED_FROM: Record<string, OrderStatus[]> = {
   refund_sent: ['refund_due', 'paid'],
   compensation_sent: ['refund_due', 'refunded'],
   cancel: ['awaiting_payment'],
+};
+
+export interface PaymentEffects {
+  subSnap: DocumentSnapshot | null;
+  dutySnap: DocumentSnapshot | null;
+  /** A duty can hold a newer request than this order's; only touch the request this order paid for. */
+  ownsRequest: boolean;
+}
+
+/** Reads what a payment, payout or refund on this order affects. Call before any write in the transaction. */
+export const readPaymentEffects = async (
+  tx: Transaction, orderId: string, order: DocumentData, receiving: boolean
+): Promise<PaymentEffects> => {
+  const subSnap = receiving && order.type === 'subscription' ? await tx.get(subscriptionRef(order.payerUid)) : null;
+  const dutySnap = order.type === 'last_minute' && order.dutyId ? await tx.get(db().collection('duties').doc(order.dutyId)) : null;
+  const lastMinute = dutySnap?.data()?.lastMinute;
+  return { subSnap, dutySnap, ownsRequest: lastMinute?.orderId === orderId && lastMinute?.status !== 'withdrawn' };
+};
+
+/**
+ * Marks an order paid and applies its effect: a subscription activates, a
+ * last-minute search starts (or the money is marked for refund if it came too late).
+ * Shared by staff recording (manual) and verified gateway payments.
+ */
+export const applyPaymentReceived = (
+  tx: Transaction, orderId: string, order: DocumentData, record: MoneyRecord, actorId: string,
+  effects: PaymentEffects, lastMinutePolicy: LastMinutePolicy, lateMoney: boolean
+): { to: OrderStatus; note: string } => {
+  const { subSnap, dutySnap, ownsRequest } = effects;
+  const lastMinute = dutySnap?.data()?.lastMinute;
+  let to: OrderStatus = 'paid';
+  let note = '';
+  transitionOrder(tx, orderId, to, { kind: 'payment_received', amountPaise: order.totalPaise, actorId, details: { reference: record.reference, method: record.method } }, { payment: record, paidAt: nowTimestamp() });
+  if (subSnap) {
+    const until = applyExtension(tx, order.payerUid, subSnap, order.plan.kind, order.plan.durationMonths, `order:${orderId}`, order.plan.planId);
+    note = `Plan active until ${until}`;
+  }
+  if (dutySnap?.exists) {
+    const stillOpen = ownsRequest && lastMinute?.status === 'awaiting_payment' &&
+      new Date(searchDeadlineIso(dutySnap.data()!.schedule.startAt, lastMinutePolicy)).getTime() > Date.now() &&
+      (dutySnap.data()!.remainingHeadcount ?? 0) > 0;
+    if (stillOpen) {
+      startSearch(tx, dutySnap, lastMinutePolicy);
+      note = 'Search started';
+    } else {
+      // Paid too late to search: refund straight away.
+      if (ownsRequest) tx.update(dutySnap.ref, { 'lastMinute.status': 'refund_due', updatedAt: nowTimestamp() });
+      transitionOrder(tx, orderId, 'refund_due', {
+        kind: 'refund_due', amountPaise: order.totalPaise, actorId,
+        details: { reason: lateMoney ? 'PAID_AFTER_WITHDRAWAL' : 'PAID_AFTER_SEARCH_WINDOW' },
+      });
+      to = 'refund_due';
+      note = lateMoney ? 'The request was withdrawn: marked for refund' : 'Paid after the search window: marked for refund';
+    }
+  }
+  return { to, note };
 };
 
 /** Staff record money that moved outside the app. */
@@ -68,11 +125,8 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
     }
 
     // Effect reads happen before any write.
-    const subSnap = action === 'payment_received' && order.type === 'subscription' ? await tx.get(subscriptionRef(order.payerUid)) : null;
-    const dutySnap = order.type === 'last_minute' && order.dutyId ? await tx.get(db().collection('duties').doc(order.dutyId)) : null;
-    // A duty can hold a newer request than this order's; only touch the request this order paid for.
-    const lastMinute = dutySnap?.data()?.lastMinute;
-    const ownsRequest = lastMinute?.orderId === orderId && lastMinute?.status !== 'withdrawn';
+    const effects = await readPaymentEffects(tx, orderId, order, action === 'payment_received');
+    const { dutySnap, ownsRequest } = effects;
 
     const record: MoneyRecord = {
       reference, method, recordedBy: staffUid, amountPaise: order.totalPaise, atIso: new Date().toISOString(),
@@ -81,30 +135,7 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
     let note = '';
     switch (action) {
       case 'payment_received': {
-        to = 'paid';
-        transitionOrder(tx, orderId, to, { kind: 'payment_received', amountPaise: order.totalPaise, actorId: staffUid, details: { reference, method } }, { payment: record, paidAt: nowTimestamp() });
-        if (subSnap) {
-          const until = applyExtension(tx, order.payerUid, subSnap, order.plan.kind, order.plan.durationMonths, `order:${orderId}`, order.plan.planId);
-          note = `Plan active until ${until}`;
-        }
-        if (dutySnap?.exists) {
-          const stillOpen = ownsRequest && lastMinute?.status === 'awaiting_payment' &&
-            new Date(searchDeadlineIso(dutySnap.data()!.schedule.startAt, lastMinutePolicy)).getTime() > Date.now() &&
-            (dutySnap.data()!.remainingHeadcount ?? 0) > 0;
-          if (stillOpen) {
-            startSearch(tx, dutySnap, lastMinutePolicy);
-            note = 'Search started';
-          } else {
-            // Paid too late to search: refund straight away.
-            if (ownsRequest) tx.update(dutySnap.ref, { 'lastMinute.status': 'refund_due', updatedAt: nowTimestamp() });
-            transitionOrder(tx, orderId, 'refund_due', {
-              kind: 'refund_due', amountPaise: order.totalPaise, actorId: staffUid,
-              details: { reason: lateMoney ? 'PAID_AFTER_WITHDRAWAL' : 'PAID_AFTER_SEARCH_WINDOW' },
-            });
-            to = 'refund_due';
-            note = lateMoney ? 'The request was withdrawn: marked for refund' : 'Paid after the search window: marked for refund';
-          }
-        }
+        ({ to, note } = applyPaymentReceived(tx, orderId, order, record, staffUid, effects, lastMinutePolicy, lateMoney));
         break;
       }
       case 'payout_sent':
@@ -205,7 +236,9 @@ export const syncDutyBookingOrder = onDocumentWritten('assignments/{assignmentId
   if (after.status === 'confirmed' && before?.status !== 'confirmed') {
     if (!(await isFlagEnabled('payments_enabled'))) return;
     const policy = await getBusinessConfig('payment_policy');
-    const breakdown = dutyBookingCharges(Number(after.termsSnapshot?.amount ?? 0), policy.platformFeeInr, policy.gstRatePercent);
+    const breakdown = policy.provider === 'razorpay'
+      ? platformFeeCharges(policy.platformFeeInr, policy.gstRatePercent)
+      : dutyBookingCharges(Number(after.termsSnapshot?.amount ?? 0), policy.platformFeeInr, policy.gstRatePercent);
     await db().runTransaction(async tx => {
       if ((await tx.get(ref)).exists) return;
       stageOrder(tx, {
@@ -224,7 +257,9 @@ export const syncDutyBookingOrder = onDocumentWritten('assignments/{assignmentId
         eventType: 'payment.due',
         targetOrganizationId: after.organizationId,
         title: 'Payment due for confirmed duty',
-        body: `Pay ₹${(breakdown.totalPaise / 100).toFixed(2)} for ${after.doctorName ?? 'the doctor'}'s shift. The doctor is paid after check-out.`,
+        body: breakdown.passThroughPaise > 0
+          ? `Pay ₹${(breakdown.totalPaise / 100).toFixed(2)} for ${after.doctorName ?? 'the doctor'}'s shift. The doctor is paid after check-out.`
+          : `Pay the ₹${(breakdown.totalPaise / 100).toFixed(2)} booking fee for ${after.doctorName ?? 'the doctor'}'s shift.`,
         payload: { orderId: ref.id, assignmentId },
       });
     });
@@ -237,7 +272,8 @@ export const syncDutyBookingOrder = onDocumentWritten('assignments/{assignmentId
     const snap = await tx.get(ref);
     if (!snap.exists) return;
     const order = snap.data()!;
-    if (terminal === 'completed' && order.status === 'paid') {
+    // A fee-only order (no doctor pay held) is finished once paid.
+    if (terminal === 'completed' && order.status === 'paid' && order.breakdown.passThroughPaise > 0) {
       transitionOrder(tx, ref.id, 'payout_due', { kind: 'payout_due', amountPaise: order.breakdown.passThroughPaise, actorId: 'system:payments' });
     } else if (terminal === 'released' && order.status === 'paid') {
       transitionOrder(tx, ref.id, 'refund_due', { kind: 'refund_due', amountPaise: order.totalPaise, actorId: 'system:payments', details: { reason: `ASSIGNMENT_${String(after.status).toUpperCase()}` } }, { refundAmountPaise: order.totalPaise });
