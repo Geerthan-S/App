@@ -154,6 +154,14 @@ class DoctorRepository {
         });
   }
 
+  /// A verified doctor's public profile with track record and reviews.
+  static Future<Map<String, dynamic>> getDoctorPublicProfile(String doctorId) async {
+    final result = await _functions
+        .httpsCallable('getDoctorPublicProfile')
+        .call<Map<String, dynamic>>({'doctorId': doctorId});
+    return Map<String, dynamic>.from(result.data);
+  }
+
   static String _fmtIso(String? iso) {
     if (iso == null) return '—';
     try {

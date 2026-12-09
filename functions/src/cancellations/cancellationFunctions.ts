@@ -99,6 +99,7 @@ const cancelBooking = (
     cancelledAt: nowTimestamp(),
     cancelledBy: input.cancelledBy,
     cancellationReason: input.reasonCode.toUpperCase(),
+    cancelledConfirmedBy: input.requestedBy,
     version: (asg.version ?? 0) + 1,
     updatedAt: nowTimestamp(),
   });

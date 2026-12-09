@@ -7,6 +7,7 @@ import '../../../core/design_system/app_cards.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../business/presentation/booking_cancellation.dart' show CancellationDisclosure;
 import '../../hospital/data/hospital_repository.dart';
+import 'track_record.dart';
 
 class HospitalInfoScreen extends StatefulWidget {
   final String? organizationId;
@@ -178,6 +179,8 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
               ],
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
+          TrackRecordCard(trackRecord: org['trackRecord'] as Map?),
           const SizedBox(height: AppSpacing.md),
 
           Text(

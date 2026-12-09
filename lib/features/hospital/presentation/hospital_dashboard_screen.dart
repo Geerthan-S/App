@@ -21,6 +21,7 @@ import 'edit_duty_sheet.dart';
 import 'hospital_profile_screen.dart' show TestingModeBanner;
 import '../../chat/data/chat_repository.dart';
 import '../../chat/presentation/chats_screen.dart' show ChatButton;
+import '../../doctor_profile/presentation/track_record.dart' show DoctorPublicProfileScreen;
 import '../../settings/data/account_repository.dart' show callableErrorMessage;
 import '../../../core/services/demo_content_service.dart';
 import '../../../core/errors/error_envelope.dart';
@@ -216,9 +217,17 @@ class _HospitalDashboardScreenState
                               ),
                             ],
                             const SizedBox(height: AppSpacing.sm),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
+                                TextButton.icon(
+                                  icon: const Icon(Icons.person_outline, size: 16),
+                                  label: const Text('Profile'),
+                                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                                    builder: (_) => DoctorPublicProfileScreen(doctorId: app['doctorId'] as String),
+                                  )),
+                                ),
                                 TextButton.icon(
                                   icon: const Icon(Icons.chat_bubble_outline, size: 16),
                                   label: const Text('Message'),

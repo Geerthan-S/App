@@ -551,6 +551,9 @@ const runCancellation = async (request: CallableRequest, staffOnly: boolean) => 
       cancelledAt: nowTimestamp(),
       cancelledBy: uid,
       cancellationReason: reason,
+      // Track record: only breaking a confirmed booking counts against a side.
+      ...(asg.status === 'confirmed' && (isDoctor || isHospital)
+        ? { cancelledConfirmedBy: isDoctor ? 'doctor' : 'poster' } : {}),
       version: asg.version + 1,
       updatedAt: nowTimestamp(),
     });

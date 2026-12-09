@@ -113,13 +113,15 @@ describeWithEmulator('mutual cancellation', () => {
     await seedBooking(12 * HOUR, 'selected');
     await call(cancelAssignment, 'doc1', { assignmentId: 'a1' });
     expect((await asgOf()).status).toBe('cancelled');
+    // Declining an offer that was never accepted does not count against the doctor.
+    expect((await asgOf()).cancelledConfirmedBy).toBeUndefined();
   });
 
   test('with the module off, the earlier direct cancellation keeps working and is counted', async () => {
     await flag('mutual_cancellation_enabled', false);
     await expectDomainError(ask('staff1'), 'FEATURE_DISABLED');
     await call(cancelAssignment, 'staff1', { assignmentId: 'a1' });
-    expect((await asgOf()).status).toBe('cancelled');
+    expect(await asgOf()).toMatchObject({ status: 'cancelled', cancelledConfirmedBy: 'poster' });
     expect((await db().doc('posterStats/o1').get()).data()!.cancellationsByPoster).toBe(1);
   });
 
@@ -181,7 +183,7 @@ describeWithEmulator('mutual cancellation', () => {
     const req = await ask('doc1', { reasonCode: 'illness' });
     expect(req).toMatchObject({ policyCompensationPaise: 0, offeredCompensationPaise: 0 });
     await call(respondToCancellation, 'staff1', { requestId: req.requestId, accept: true });
-    expect((await asgOf()).status).toBe('cancelled');
+    expect(await asgOf()).toMatchObject({ status: 'cancelled', cancelledConfirmedBy: 'doctor' });
     expect((await db().doc('duties/d1/applications/doc1').get()).data()!.status).toBe('withdrawn');
     expect((await orderOf()).status).toBe('cancelled');
     expect((await db().doc('posterStats/o1').get()).data()?.cancellationsByPoster).toBeUndefined();

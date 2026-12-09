@@ -76,6 +76,7 @@ export { createSupportCase, listSupportCases, getSupportCase, updateSupportCase 
 
 // Feedback & Reviews
 export { submitFeedback } from './feedback/feedbackFunctions';
+export { getDoctorPublicProfile } from './profiles/trackRecord';
 
 // Phase 2 Modules (Gated behind feature flags)
 export { createAvailabilityRule, requestDutyReplacement, openDispute } from './phase2/phase2Functions';
