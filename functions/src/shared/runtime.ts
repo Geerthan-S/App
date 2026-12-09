@@ -1,6 +1,5 @@
-/** Recognize both the Functions runtime and emulator-backed Jest processes. */
-export const isEmulator = (): boolean => process.env.FUNCTIONS_EMULATOR === 'true' ||
-  Boolean(process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_EMULATOR_HUB);
+/** The Functions emulator runs local development only; production checks that need console setup are relaxed there. */
+export const isEmulator = (): boolean => process.env.FUNCTIONS_EMULATOR === 'true';
 
 /**
  * Enforcement switches, read from the per-project env file (functions/.env.<projectId>).

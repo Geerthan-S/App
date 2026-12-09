@@ -85,6 +85,19 @@ describeWithEmulator('chat, demo workspace and testing-mode approvals', () => {
   });
 
   describe('demo workspace', () => {
+    // Deployments opt in to demo content explicitly; these tests do the same.
+    beforeAll(() => { process.env.ENABLE_DEMO_WORKSPACE = 'true'; });
+    afterAll(() => { delete process.env.ENABLE_DEMO_WORKSPACE; });
+
+    test('stays off on a deployment that has not opted in', async () => {
+      delete process.env.ENABLE_DEMO_WORKSPACE;
+      try {
+        await expectDomainError(call(seedDemoWorkspace, 'super1', {}, superToken()), 'INVALID_STATE_TRANSITION');
+      } finally {
+        process.env.ENABLE_DEMO_WORKSPACE = 'true';
+      }
+    });
+
     test('is off until a super admin seeds it', async () => {
       await consented('newdoc');
       expect(await call(ensureDemoContent, 'newdoc', {})).toEqual({ enabled: false });
