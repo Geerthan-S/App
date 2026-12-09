@@ -29,6 +29,16 @@
   and production demo-record cleanup/zero-count verification must be completed
   before release. Do not deploy the stricter enforcement settings until the
   corresponding Firebase setup is complete.
+## v1.0 launch build (2026-12-09, branch `phase1-completion`)
+
+Plan: `docs/launch/production-launch-plan.md`. Full feature set kept on `backup/full-features-2026-12-09` (tag `full-features-2026-12-09`).
+- `IMPLEMENTED` `TESTED`: launch hardening (demo content opt-in only, `configuration` read limited to staff, production env values), Android mic/SOS foreground-service permissions removed for v1.0.
+- `IMPLEMENTED` `TESTED`: track record on doctor and hospital profiles (`getDoctorPublicProfile`, `getHospitalProfile.trackRecord`, counted with aggregation queries; `cancelledConfirmedBy` on cancellations).
+- `IMPLEMENTED` `TESTED`: Razorpay Checkout for the platform's own charges (`startRazorpayPayment`, `confirmRazorpayPayment`, `razorpayWebhook`, `refundRazorpayOrder`); fee-only booking orders; plans refused. Setup: `docs/runbooks/razorpay.md`.
+- `IMPLEMENTED` `TESTED`: evidence malware scanner `scanner/` (ClamAV + Node on Cloud Run via Eventarc); verified in Docker against real ClamAV with the EICAR file. Deploy: `docs/evidence-scanning.md`.
+- Checks: functions build, 316/316 emulator tests, `flutter analyze` (no errors; 125 existing infos/warnings), `flutter test` all pass.
+- `NOT DEPLOYED` / owner console work: Blaze, scanner deploy, Razorpay KYC and keys, TOTP, App Check, map tile provider, demo cleanup, backups, flags per the v1 table, signing key, Play Console.
+
 ## Trust & safety phase: solo posting, withdrawals, cancellations, radius alerts, SOS, chat parity, lending scaffold (2026-11-23, branch `feature/next-phase-trust-safety`)
 
 - Brief: `docs/business/next-phase-implementation-prompt.md`. Guide: `docs/business/README.md`, `docs/business/lending.md`. Every module behind a flag that starts off; every default an editable setting in Admin › Business Settings.

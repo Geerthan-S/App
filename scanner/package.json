@@ -1,0 +1,11 @@
+{
+  "name": "healthforce-evidence-scanner",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "dependencies": {
+    "@google-cloud/pubsub": "^5.0.0",
+    "@google-cloud/storage": "^7.0.0"
+  }
+}

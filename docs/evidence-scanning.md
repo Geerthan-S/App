@@ -1,7 +1,8 @@
 # Evidence malware scanning
 
-Status: `BLOCKED_EXTERNAL`. The platform side is implemented and fails closed;
-the scanner service itself has not been provisioned.
+Status: the platform side and the scanner (`scanner/`, ClamAV on Cloud Run) are
+built and tested. Deploying the scanner is an owner action (below); until then
+approvals stay blocked, which is the safe default.
 
 ## What the platform does
 
@@ -46,13 +47,59 @@ so the evidence set cannot change while a verifier is reviewing it.
 `error` verdicts are logged in `verificationDocuments/{id}/scanAttempts` and
 leave the document `pending` so the scanner can retry.
 
-## Provisioning still required (owner action)
+## Deploying the scanner (owner action, once)
 
-- Deploy a scanner (for example a ClamAV service on Cloud Run) that reads new
-  objects from the evidence bucket by generation and publishes results.
-- Give the scanner a dedicated service account with read access to the
-  evidence bucket only, and make it the **only** principal with
-  `roles/pubsub.publisher` on `evidence-scan-results`.
-- Define quarantine/retention for `infected` objects.
-- Verify clean, infected, corrupt, duplicate-message, stale-generation and
-  scanner-outage cases in a non-production project before enabling approvals.
+`scanner/` is a container with ClamAV (signatures refreshed at every start) and
+a small Node server. Eventarc posts each upload's finalize event to it; it
+downloads the object **at that generation**, scans it, and publishes the
+message above. Errors return 500 so Eventarc retries; the document stays `pending`.
+
+Needs the gcloud CLI and the Blaze plan. Region and project as in production:
+
+```sh
+P=doctor-c7c29; R=asia-south1; B=doctor-c7c29.firebasestorage.app
+SA=evidence-scanner@$P.iam.gserviceaccount.com
+
+gcloud services enable run.googleapis.com eventarc.googleapis.com pubsub.googleapis.com cloudbuild.googleapis.com --project $P
+gcloud pubsub topics create evidence-scan-results --project $P   # skip if functions deploy created it
+gcloud iam service-accounts create evidence-scanner --project $P
+
+# Read the evidence bucket, publish results — nothing else.
+gcloud storage buckets add-iam-policy-binding gs://$B --member serviceAccount:$SA --role roles/storage.objectViewer
+gcloud pubsub topics add-iam-policy-binding evidence-scan-results --project $P --member serviceAccount:$SA --role roles/pubsub.publisher
+
+gcloud run deploy evidence-scanner --source scanner --project $P --region $R \
+  --service-account $SA --no-allow-unauthenticated \
+  --memory 4Gi --cpu 2 --concurrency 4 --max-instances 3 --timeout 300
+
+# Storage's own agent must be able to publish Eventarc events.
+GCS_SA=$(gcloud storage service-agent --project $P)
+gcloud projects add-iam-policy-binding $P --member serviceAccount:$GCS_SA --role roles/pubsub.publisher
+gcloud run services add-iam-policy-binding evidence-scanner --project $P --region $R --member serviceAccount:$SA --role roles/run.invoker
+gcloud projects add-iam-policy-binding $P --member serviceAccount:$SA --role roles/eventarc.eventReceiver
+
+gcloud eventarc triggers create evidence-scan --project $P --location $R \
+  --destination-run-service evidence-scanner --destination-run-region $R \
+  --event-filters type=google.cloud.storage.object.v1.finalized --event-filters bucket=$B \
+  --service-account $SA
+```
+
+If the bucket is not in `asia-south1`, use the bucket's location for the trigger
+(`gcloud storage buckets describe gs://$B --format='value(location)'`).
+
+**Check it**: upload a document as a test doctor; within a minute the case in
+Admin › Verification shows the document as clean. Logs: Cloud Run › evidence-scanner.
+To test detection, upload a `.pdf` whose content is the EICAR test string: it
+must show as infected and the case cannot be approved.
+
+**Tests**: `cd scanner && npm test` (unit). The real-ClamAV test runs inside the image:
+`docker build -t hf-scanner scanner` then run `node --test` in it with `RUN_CLAMD_TEST=1` after starting `clamd`.
+
+## Still open (owner action)
+
+- Quarantine/retention for `infected` objects (today they stay in the bucket, unreadable to everyone except via staff tooling, and can never be approved).
+- Only the scanner's service account should hold `roles/pubsub.publisher` on
+  `evidence-scan-results`. Eventarc needs Storage's Google-managed agent to have
+  it project-wide; that agent only publishes object notifications, which fail
+  the strict result schema, so it cannot fake a verdict. No person or other
+  service account should have a project-wide publisher role.

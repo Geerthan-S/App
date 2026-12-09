@@ -66,7 +66,7 @@ Chosen from the 2026-12-05 meeting (`docs/product/meeting-2026-12-05-phase1-scop
 3. Merge `feature/next-phase-trust-safety` into `phase1-completion`. Expected conflicts: `firestore.rules`, `admin/js/app.js`, `IMPLEMENTATION_STATUS.md`.
 4. Run the full checks: functions typecheck, `npm run test:emulator`, `flutter analyze`, `flutter test`.
 
-### B. Build what is missing (days 2–5)
+### B. Build what is missing (days 2–5) — **done 2026-12-09** (track record, Razorpay, scanner)
 1. **Track record.** A server-kept public stats document per doctor and per organization: duties posted, accepted, completed, cancelled (and late-cancelled), average rating, last 3 duties with status. Update it inside the existing transactions (publish, select, complete, cancel, feedback). Make reviews of a doctor readable to hospitals through this projection, since today only the author, target and support can read them. Show it on the profile and from the poster's name on a duty.
 2. **Razorpay for platform charges.** Add a `razorpay` provider next to `manual` in `payment_policy`:
    - Server creates a Razorpay order for the platform's own charge only (₹49 + GST). The doctor's pay still goes hospital → doctor directly, so the platform never holds other people's money (no payment-aggregator licence needed).
@@ -79,7 +79,7 @@ Chosen from the 2026-12-05 meeting (`docs/product/meeting-2026-12-05-phase1-scop
 
 ### C. Production setup (days 3–7, parallel; mostly console work for you)
 1. **Firebase Blaze billing**: confirm it is on. Cloud Functions do not run without it.
-2. **Verification evidence**: `REQUIRE_VERIFICATION_EVIDENCE=true` with no malware scanner means **no doctor can be approved**. Either set up a scanner (e.g. a Cloud Run ClamAV service on the evidence bucket) or decide on a documented manual alternative. This is the most urgent decision.
+2. **Verification evidence**: `REQUIRE_VERIFICATION_EVIDENCE=true` with no malware scanner means **no doctor can be approved**. The scanner is built (`scanner/`, ClamAV on Cloud Run, tested against a real ClamAV); deploy it with the steps in `docs/evidence-scanning.md` before inviting doctors. This is the most urgent console step.
 3. **Identity Platform + TOTP** for staff, then `REQUIRE_STAFF_MFA=true`.
 4. **Play Integrity / App Check**, then `ENFORCE_APP_CHECK=true`.
 5. **Map tiles**: the public OpenStreetMap server is not for production apps. Pick a provider (Google Maps, MapTiler or similar) and set `MAP_TILE_URL` and `MAP_ATTRIBUTION`.
@@ -100,7 +100,7 @@ Chosen from the 2026-12-05 meeting (`docs/product/meeting-2026-12-05-phase1-scop
 
 ## 4. Decisions needed from you
 1. Play Console: personal or organization account?
-2. Verification: set up a scanner, or approve on manual review for now?
+2. Verification: scanner built; deploy it (`docs/evidence-scanning.md`).
 3. Is Firebase billing (Blaze) on for `doctor-c7c29`?
 4. Map provider choice.
 5. Is ₹49 charged at launch, or switched on in update 1?
