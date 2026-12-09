@@ -22,10 +22,13 @@ import { renderAudit } from './views/governance.js';
 import { renderStaff, renderSystemHealth, renderNotifications, renderSupport } from './views/platform.js';
 import { renderMasterConfig, renderCouncils, renderFlags } from './views/config.js';
 import { openAccount } from './views/account.js';
+import { renderCancellations, renderFinancing, renderSos, renderWithdrawals, sosAlarm } from './views/trust.js';
+import { renderPayments, renderPlans, renderLastMinute, renderChannelReports, renderBusinessSettings } from './views/business.js';
 
 // ── Sections ──────────────────────────────────────────────
 const NAV = [
   { group: null, items: [
+    { id: 'sos', label: 'SOS', icon: 'siren', access: 'admin', render: renderSos, count: 'sos', hot: true },
     { id: 'dashboard', label: 'Dashboard', icon: 'grid', access: 'staff', render: renderDashboard },
     { id: 'attention', label: 'Attention Center', icon: 'alert', access: 'staff', render: renderAttention, count: 'attention' },
   ] },
@@ -45,6 +48,15 @@ const NAV = [
     { id: 'reports', label: 'Reports', icon: 'flag', access: 'admin', render: renderReports, count: 'openReports' },
     { id: 'duty-moderation', label: 'Duty Moderation', icon: 'eyeOff', access: 'admin', render: renderDutyModeration },
   ] },
+  { group: 'Business', items: [
+    { id: 'payments', label: 'Payments', icon: 'wallet', access: 'admin', render: renderPayments },
+    { id: 'plans', label: 'Premium & AI Plans', icon: 'star', access: 'admin', render: renderPlans },
+    { id: 'last-minute', label: 'Last-Minute Service', icon: 'zap', access: 'admin', render: renderLastMinute },
+    { id: 'cancellations', label: 'Cancellations', icon: 'calendar', access: 'admin', render: renderCancellations },
+    { id: 'withdrawals', label: 'Withdrawals', icon: 'refresh', access: 'admin', render: renderWithdrawals },
+    { id: 'financing', label: 'Financing', icon: 'landmark', access: 'admin', render: renderFinancing },
+    { id: 'channel-reports', label: 'Channel Reports', icon: 'message', access: 'admin', render: renderChannelReports },
+  ] },
   { group: 'Governance', items: [
     { id: 'audit', label: 'Audit & Compliance', icon: 'scroll', access: 'admin', render: (c, x) => renderAudit(c, x, 'all') },
     { id: 'admin-activity', label: 'Admin Activity', icon: 'activity', access: 'admin', render: (c, x) => renderAudit(c, x, 'staff') },
@@ -58,6 +70,7 @@ const NAV = [
   { group: 'Configuration', items: [
     { id: 'config', label: 'Master Config', icon: 'sliders', access: 'admin', render: renderMasterConfig },
     { id: 'councils', label: 'Medical Councils', icon: 'landmark', access: 'admin', render: renderCouncils },
+    { id: 'business-settings', label: 'Business Settings', icon: 'sliders', access: 'admin', render: renderBusinessSettings },
     { id: 'flags', label: 'Feature Flags', icon: 'toggle', access: 'admin', render: renderFlags },
   ] },
 ];
@@ -202,6 +215,36 @@ async function refreshCounts() {
   }
 }
 
+/**
+ * Watches for SOS alerts every 15 seconds: badge, sound for a new one, and a
+ * live page while it is open. While the module is off it only checks whether
+ * it was turned on.
+ */
+const SOS_POLL_MS = 15_000;
+const SOS_OFF_POLL_MS = 120_000;
+let sosNextPoll = 0;
+let sosSeen = new Set();
+
+async function pollSos() {
+  if (!roles.admin() || $('screen-app').hidden || Date.now() < sosNextPoll) return;
+  sosNextPoll = Date.now() + SOS_POLL_MS - 1000;
+  try {
+    const { enabled, incidents } = await invoke('listSosIncidents', { tab: 'active' });
+    if (!enabled && !incidents.length) sosNextPoll = Date.now() + SOS_OFF_POLL_MS;
+    const ids = new Set(incidents.map(i => i.incidentId));
+    const isNew = incidents.some(i => i.status === 'active' && !sosSeen.has(i.incidentId));
+    const changed = ids.size !== sosSeen.size || isNew || incidents.length > 0;
+    sosSeen = ids;
+    counts.sos = incidents.length;
+    buildNav();
+    if (isNew) sosAlarm(incidents.filter(i => i.status === 'active').length);
+    // Keep the open page live, but never redraw it under an open dialog.
+    if (currentId === 'sos' && changed && !document.querySelector('.modal-backdrop')) render();
+  } catch (_) {
+    // The next poll tries again.
+  }
+}
+
 const routeFromHash = () => {
   const [id, param] = window.location.hash.replace(/^#\/?/, '').split('/');
   return { id: id || 'dashboard', param: param ? decodeURIComponent(param) : null };
@@ -213,6 +256,9 @@ const navigate = (id, param) => {
 };
 
 let renderSeq = 0;
+
+/** Per-section UI state (selected tab, date filter) kept across re-renders. */
+const viewState = {};
 
 async function render() {
   if ($('screen-app').hidden) return;
@@ -230,6 +276,7 @@ async function render() {
     param, navigate, refreshCounts,
     isCurrent: () => seq === renderSeq,
     rerender: render,
+    state: viewState,
   };
   try {
     const node = h('div');
@@ -259,7 +306,10 @@ function setupTopbar() {
   };
   tick();
   stopTimers();
-  timers.push(setInterval(tick, 30_000), setInterval(refreshCounts, 120_000));
+  timers.push(setInterval(tick, 30_000), setInterval(refreshCounts, 120_000), setInterval(pollSos, 5_000));
+  sosNextPoll = 0;
+  sosSeen = new Set();
+  pollSos();
 }
 
 async function enterWorkspace() {

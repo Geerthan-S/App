@@ -26,7 +26,7 @@ export { submitModerationReport } from './moderation/reportFunctions';
 export { submitDoctorProfile } from './doctors/doctorFunctions';
 
 // Hospitals & Facilities
-export { createOrganizationDraft, addFacility, getMyOrganizations, getHospitalProfile } from './hospitals/hospitalFunctions';
+export { createOrganizationDraft, addFacility, setFacilityLocation, getMyOrganizations, getHospitalProfile } from './hospitals/hospitalFunctions';
 
 // Duties
 export { createDuty, publishDuty } from './duties/dutyFunctions';
@@ -35,7 +35,7 @@ export { createDuty, publishDuty } from './duties/dutyFunctions';
 export { applyToDuty, shortlistApplication } from './applications/applicationFunctions';
 
 // Assignments, Selection & Contact Privacy
-export { atomicSelectDoctor, confirmAssignment, getAssignmentContact, completeAssignment, cancelAssignment } from './assignments/assignmentFunctions';
+export { atomicSelectDoctor, confirmAssignment, getAssignmentContact, completeAssignment, cancelAssignment, staffCancelAssignment } from './assignments/assignmentFunctions';
 export { expireAssignmentOffers } from './assignments/offerExpiryWorker';
 
 // Verification Engine
@@ -99,3 +99,46 @@ export { startConversation, sendChatMessage, markConversationRead } from './chat
 export {
   seedDemoWorkspace, refreshDemoWorkspace, ensureDemoContent, getDemoWorkspaceStatus, clearDemoWorkspace,
 } from './demo/demoFunctions';
+
+// Business modules (docs/business/): QR attendance, payments, plans, last-minute
+// confirmation, community channels and the AI assistant.
+export { issueAttendanceCode, scanAttendanceCode, acknowledgeAttendance } from './attendance/attendanceFunctions';
+export { recordPaymentAction, listPaymentOrders, syncDutyBookingOrder } from './payments/paymentFunctions';
+export { setDutyAlertPreferences, releaseDelayedAlerts } from './subscriptions/alertPreferences';
+export {
+  requestSubscription, grantSubscription, listSubscribers, releaseEarlyAccessDuties, getBusinessFeatures,
+} from './subscriptions/subscriptionFunctions';
+export {
+  setStandbyAvailability, requestLastMinuteConfirmation, acceptLastMinuteDuty, onLastMinuteSearchStarted,
+  closeLastMinuteSearches, listStandbyPool, listLastMinuteRequests,
+} from './lastMinute/lastMinuteFunctions';
+export {
+  createChannel, joinChannel, joinChannelByCode, leaveChannel, sendChannelMessage, deleteChannelMessage,
+  removeChannelMember, reportChannelMessage, listRecommendedChannels, listChannelReports, moderateChannelReport,
+  closeChannel, getChannelInvite, setMemberRole, addChannelMember, updateChannel,
+} from './channels/channelFunctions';
+export { startDirectThread, sendDirectMessage, blockUser, unblockUser } from './channels/directFunctions';
+export {
+  markChannelRead, muteChannel, reactToMessage, forwardMessage, searchChannelMessages, pinMessage,
+  onChannelMessageCreated, onDirectMessageCreated,
+} from './channels/messageFunctions';
+export { askAssistant, getAssistantStatus } from './ai/aiFunctions';
+
+// Trust and safety phase (docs/business/). Withdrawals of last-minute requests.
+export {
+  withdrawLastMinuteRequest, checkWithdrawalReposts, decideLastMinuteApproval, listWithdrawalReviews, decideWithdrawalReview,
+} from './lastMinute/withdrawalFunctions';
+
+// Mutual cancellation of confirmed bookings.
+export {
+  requestAssignmentCancellation, respondToCancellation, expireCancellationRequests, resolveCancellationRequest, listCancellationRequests,
+} from './cancellations/cancellationFunctions';
+
+// SOS during a shift and its public tracking page.
+export {
+  setEmergencyContacts, triggerSos, updateSosLocation, cancelSos, listSosIncidents, acknowledgeSos, resolveSos, purgeSosLocations,
+} from './sos/sosFunctions';
+export { sosTrack } from './sos/sosTrack';
+
+// Instant payout through a regulated lender: platform side only, no provider connected.
+export { requestInstantPayout, acceptKfs, onAssignmentFinancing, listFinancingRequests } from './lending/lendingFunctions';

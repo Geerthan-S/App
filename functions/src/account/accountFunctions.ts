@@ -22,9 +22,15 @@ import { logAudit, stageAudit } from '../audit/auditLogger';
 import { CorrelationField, parseOrThrow, toIso } from '../admin/adminShared';
 import { deviceTokenId } from '../notifications/deviceTokenFunctions';
 import { NOTIFICATION_CATEGORIES } from '../notifications/preferences';
+import { blockedUidsOf, userBlocksRef } from '../channels/messageCore';
+import { OPEN_SOS, PURGED_SOS_FIELDS } from '../sos/sosFunctions';
+import { alertPrefsRef } from '../subscriptions/earlyAccess';
+import { soloPracticeId } from '../hospitals/soloPractice';
 
 /** Assignment states that still commit the doctor or the hospital to a shift. */
 const ACTIVE_ASSIGNMENT_STATUSES = ['selected', 'confirmed', 'in_progress', 'active'];
+/** Messages renamed when an account is deleted; older ones are handled by support on request. */
+const MAX_RENAMED_MESSAGES = 5000;
 const OPEN_APPLICATION_STATUSES = ['submitted', 'shortlisted'];
 
 /** Firestore Timestamps and nested values to plain JSON for the export file. */
@@ -41,11 +47,51 @@ const docs = (snaps: DocumentSnapshot[]) => snaps.map(s => ({ id: s.id, ...(plai
 
 // ── Export ────────────────────────────────────────────────
 
+/** Messages in one export; the newest are kept. */
+const MAX_EXPORTED_MESSAGES = 1000;
+
+/**
+ * Chat, SOS, cancellation and financing records. Only what the person wrote or
+ * what is about them: other people's messages are theirs, not the caller's.
+ */
+const exportChatSafetyAndFinancing = async (uid: string) => {
+  const [messages, memberships, threads, blocks, sos, cancellations, borrowed, received] = await Promise.all([
+    db().collectionGroup('messages').where('senderId', '==', uid).orderBy('createdAt', 'desc').limit(MAX_EXPORTED_MESSAGES).get(),
+    db().collection('channelMemberships').where('uid', '==', uid).limit(300).get(),
+    db().collection('directThreads').where('participants', 'array-contains', uid).limit(300).get(),
+    userBlocksRef(uid).get(),
+    db().collection('sosIncidents').where('doctorId', '==', uid).limit(100).get(),
+    db().collection('cancellationRequests').where('doctorId', '==', uid).limit(200).get(),
+    db().collection('financingRequests').where('borrowerUid', '==', uid).limit(200).get(),
+    db().collection('financingRequests').where('payeeDoctorId', '==', uid).limit(200).get(),
+  ]);
+  const statements = await Promise.all(borrowed.docs.map(d => d.ref.collection('private').doc('kfs').get()));
+  return {
+    messagesSent: messages.docs.map(m => ({
+      // channels/{id}, directThreads/{id} or conversations/{id}
+      chat: m.ref.parent.parent?.path ?? null,
+      messageId: m.id,
+      ...(plain({ type: m.data().type ?? 'text', text: m.data().text ?? '', fileName: m.data().media?.fileName ?? null, createdAt: m.data().createdAt }) as object),
+    })),
+    channelMemberships: docs(memberships.docs),
+    directChats: threads.docs.map(t => ({ threadId: t.id, with: (t.data().participants as string[]).find(p => p !== uid) ?? null })),
+    blockedUsers: blockedUidsOf(blocks.data()),
+    // The tracking token is a key to the person's live location, not a record about them.
+    sosIncidents: docs(sos.docs).map(({ trackToken: _token, ...incident }: Record<string, unknown>) => incident),
+    cancellationRequests: docs(cancellations.docs),
+    financingAsBorrower: borrowed.docs.map((d, i) => ({
+      id: d.id, ...(plain(d.data()) as object), keyFactStatement: statements[i].exists ? plain(statements[i].data()) : null,
+    })),
+    // The consents and loan details belong to the borrower.
+    financingAsPaidDoctor: received.docs.map(d => ({ id: d.id, amountPaise: d.data().amountPaise ?? null, status: d.data().status ?? null })),
+  };
+};
+
 /** Everything the platform holds about the caller that is theirs to see. */
 export const exportMyData = domainCall('exportMyData', async (request: CallableRequest) => {
   const uid = requireAuth(request);
   const correlationId = sanitizeCorrelationId(request.data?.correlationId);
-  const [user, doctor, applications, assignments, feedback, inbox, savedSearches, consent] = await Promise.all([
+  const [user, doctor, applications, assignments, feedback, inbox, savedSearches, consent, alertPrefs, newer] = await Promise.all([
     db().collection('users').doc(uid).get(),
     db().collection('doctors').doc(uid).get(),
     db().collectionGroup('applications').where('doctorId', '==', uid).limit(500).get(),
@@ -54,6 +100,8 @@ export const exportMyData = domainCall('exportMyData', async (request: CallableR
     db().collection('inboxNotifications').where('userId', '==', uid).limit(500).get(),
     db().collection('savedSearches').where('uid', '==', uid).limit(50).get(),
     db().collection('auditLogs').where('actorId', '==', uid).where('action', '==', 'CONSENT_ACCEPTED').limit(20).get(),
+    alertPrefsRef(uid).get(),
+    exportChatSafetyAndFinancing(uid),
   ]);
   const auth = await getAuth().getUser(uid).catch(() => null);
 
@@ -78,6 +126,8 @@ export const exportMyData = domainCall('exportMyData', async (request: CallableR
     feedbackWritten: docs(feedback.docs),
     notifications: docs(inbox.docs),
     savedSearches: docs(savedSearches.docs),
+    dutyAlertPreferences: alertPrefs.exists ? plain(alertPrefs.data()) : null,
+    ...newer,
     consentRecords: consent.docs.map(d => ({ consentVersion: d.data().afterSummary?.consentVersion, at: toIso(d.data().createdAt) })),
   };
 }, { rateLimit: { limit: 3, windowSeconds: 86400 } });
@@ -145,11 +195,24 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
     throw new DomainError('INVALID_STATE_TRANSITION',
       'You have an upcoming or active duty. Complete or cancel it before deleting your account.', correlationId);
   }
+  const incidents = await db().collection('sosIncidents').where('doctorId', '==', uid).limit(400).get();
+  if (incidents.docs.some(d => OPEN_SOS.includes(d.data().status))) {
+    throw new DomainError('INVALID_STATE_TRANSITION', 'You have an SOS open. End it before deleting your account.', correlationId);
+  }
+  const openLoan = await db().collection('financingRequests').where('borrowerUid', '==', uid)
+    .where('status', 'in', ['accepted', 'work_completed', 'disbursed_by_lender', 'defaulted']).limit(1).get();
+  if (!openLoan.empty) {
+    throw new DomainError('INVALID_STATE_TRANSITION',
+      'You have an instant payout with the lending partner that is not closed yet. Contact support before deleting your account.', correlationId);
+  }
   const orgIds: string[] = Array.isArray(user.data()?.organizationIds) ? user.data()!.organizationIds : [];
   const memberships = orgIds.length
     ? await db().getAll(...orgIds.map(id => db().collection('organizations').doc(id).collection('members').doc(uid)))
     : [];
-  const ownsActive = memberships.some(m => m.exists && m.data()?.role === 'owner' &&
+  // A solo practice is the doctor themself: it closes with the account instead of blocking it.
+  const ownSolo = soloPracticeId(uid);
+  const soloMembership = memberships.find(m => m.exists && m.ref.parent.parent?.id === ownSolo);
+  const ownsActive = memberships.some(m => m.exists && m !== soloMembership && m.data()?.role === 'owner' &&
     (m.data()?.status === undefined || m.data()?.status === 'active'));
   if (ownsActive) {
     throw new DomainError('INVALID_STATE_TRANSITION',
@@ -158,6 +221,21 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
 
   // Writes are chunked: a batch holds at most 500 operations.
   const ops: ((b: WriteBatch) => void)[] = [];
+  if (soloMembership) {
+    const [soloAssignments, soloDuties] = await Promise.all([
+      db().collection('assignments').where('organizationId', '==', ownSolo).where('status', 'in', ACTIVE_ASSIGNMENT_STATUSES).limit(1).get(),
+      db().collection('duties').where('organizationId', '==', ownSolo).where('status', 'in', ['draft', 'early_access', 'published', 'paused']).limit(200).get(),
+    ]);
+    if (!soloAssignments.empty) {
+      throw new DomainError('INVALID_STATE_TRANSITION',
+        'A doctor is booked for a relief duty you posted. Complete or cancel it before deleting your account.', correlationId);
+    }
+    soloDuties.docs.forEach(d => ops.push(b => b.update(d.ref, { status: 'cancelled', cancelledReason: 'ACCOUNT_DELETED', updatedAt: nowTimestamp() })));
+    ops.push(b => b.update(db().collection('organizations').doc(ownSolo), {
+      legalName: 'Deleted user', displayName: 'Closed solo practice', address: '', verificationState: 'suspended',
+      closedAt: nowTimestamp(), updatedAt: nowTimestamp(),
+    }));
+  }
   applications.docs.forEach(a => ops.push(b => b.update(a.ref, {
     status: 'withdrawn', withdrawnReason: 'ACCOUNT_DELETED', version: FieldValue.increment(1), updatedAt: nowTimestamp(),
   })));
@@ -166,6 +244,28 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
   })));
   devices.docs.forEach(d => ops.push(b => b.update(d.ref, { enabled: false, disabledReason: 'ACCOUNT_DELETED', updatedAt: nowTimestamp() })));
   searches.docs.forEach(s => ops.push(b => b.delete(s.ref)));
+  ops.push(b => b.delete(alertPrefsRef(uid)));
+  ops.push(b => b.delete(userBlocksRef(uid)));
+  const threads = await db().collection('directThreads').where('participants', 'array-contains', uid).limit(400).get();
+  // Incidents and messages stay for the other people involved, without the person.
+  incidents.docs.forEach(d => ops.push(b => b.update(d.ref, { ...PURGED_SOS_FIELDS, doctorName: 'Deleted user', purgedAt: nowTimestamp() })));
+  const sent = await db().collectionGroup('messages').where('senderId', '==', uid).limit(MAX_RENAMED_MESSAGES).get();
+  // Messages sent for a hospital carry the hospital's name, not the person's.
+  sent.docs.filter(m => m.data().senderName && m.data().senderSide !== 'organization').forEach(m => ops.push(b => b.update(m.ref, { senderName: 'Deleted user', senderSpecialty: null })));
+  const channels = await db().collection('channelMemberships').where('uid', '==', uid).limit(300).get();
+  channels.docs.forEach(m => {
+    const channel = db().collection('channels').doc(String(m.data().channelId));
+    if (m.data().role === 'owner') {
+      // The channel stays for its members; only the owner's name goes.
+      ops.push(b => b.set(channel.collection('members').doc(uid), { displayName: 'Deleted user' }, { merge: true }));
+      ops.push(b => b.set(channel, { ownerName: 'Deleted user' }, { merge: true }));
+      return;
+    }
+    ops.push(b => b.delete(m.ref));
+    ops.push(b => b.delete(channel.collection('members').doc(uid)));
+    ops.push(b => b.set(channel, { memberCount: FieldValue.increment(-1) }, { merge: true }));
+  });
+  threads.docs.forEach(t => ops.push(b => b.update(t.ref, { [`names.${uid}`]: 'Deleted user', [`specialties.${uid}`]: null })));
   const doctorRef = db().collection('doctors').doc(uid);
   if ((await doctorRef.get()).exists) {
     ops.push(b => b.update(doctorRef, {
@@ -175,7 +275,7 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
   }
   ops.push(b => b.set(db().collection('users').doc(uid), {
     status: 'deleted', deletedAt: nowTimestamp(), displayName: null, organizationIds: [],
-    notificationPreferences: FieldValue.delete(), updatedAt: nowTimestamp(),
+    notificationPreferences: FieldValue.delete(), emergencyContacts: FieldValue.delete(), updatedAt: nowTimestamp(),
   }, { merge: true }));
   ops.push(b => stageAudit(b, {
     actorId: uid, actorRole: 'user', action: 'ACCOUNT_DELETED', targetType: 'users', targetId: uid,

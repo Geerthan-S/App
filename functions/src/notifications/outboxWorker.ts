@@ -12,11 +12,11 @@
 
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { getMessaging } from 'firebase-admin/messaging';
+import { getMessaging, type MulticastMessage } from 'firebase-admin/messaging';
 import { Timestamp, type DocumentData, type DocumentReference } from 'firebase-admin/firestore';
 import { db, nowTimestamp } from '../shared/firestoreHelpers';
 import { MAX_OUTBOX_ATTEMPTS } from './outbox';
-import { shouldPush } from './preferences';
+import { CRITICAL_EVENT_TYPES, shouldPush } from './preferences';
 
 const LEASE_MS = 60 * 1000;
 const BASE_BACKOFF_MS = 60 * 1000;
@@ -24,6 +24,8 @@ const MAX_BACKOFF_MS = 60 * 60 * 1000;
 const MAX_TOKENS_PER_USER = 10;
 // Hospital people who act on applications and assignments (operations staff are not paged).
 const ORG_RECIPIENT_ROLES = ['owner', 'admin', 'recruiter'];
+/** Someone may be in danger: every active member is told, whatever their role. */
+const isSafetyEvent = (eventType: unknown): boolean => typeof eventType === 'string' && eventType.startsWith('sos.');
 
 /** FCM errors meaning the token will never work again and should be disabled. */
 const PERMANENT_TOKEN_ERRORS = [
@@ -67,11 +69,34 @@ export const resolveRecipients = async (event: DocumentData): Promise<string[]> 
     const members = await db().collection('organizations').doc(event.targetOrganizationId)
       .collection('members').get();
     return members.docs
-      .filter(member => ORG_RECIPIENT_ROLES.includes(member.data().role) &&
+      .filter(member => (isSafetyEvent(event.eventType) || ORG_RECIPIENT_ROLES.includes(member.data().role)) &&
         (member.data().status === undefined || member.data().status === 'active'))
       .map(member => member.id);
   }
   return event.targetUserId ? [event.targetUserId] : [];
+};
+
+/** The high-importance Android channel the app creates in MainActivity. */
+export const SAFETY_CHANNEL_ID = 'safety_alerts';
+
+/** The FCM message for an event. Critical events ask for immediate delivery; SOS events use the safety channel. */
+export const buildPush = (event: DocumentData): Omit<MulticastMessage, 'tokens'> => {
+  const eventType = String(event.eventType ?? '');
+  return {
+    notification: { title: event.title, body: event.body },
+    data: {
+      ...Object.fromEntries(Object.entries(event.payload || {}).map(([k, v]) => [k, String(v)])),
+      // The app decides what to show and open from this.
+      eventType,
+    },
+    ...(CRITICAL_EVENT_TYPES.has(eventType) ? {
+      android: {
+        priority: 'high' as const,
+        ...(isSafetyEvent(eventType) ? { notification: { channelId: SAFETY_CHANNEL_ID, priority: 'max' as const, defaultSound: true } } : {}),
+      },
+      apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
+    } : {}),
+  };
 };
 
 const sendPush = async (uid: string, event: DocumentData): Promise<void> => {
@@ -84,8 +109,7 @@ const sendPush = async (uid: string, event: DocumentData): Promise<void> => {
 
   const response = await getMessaging().sendEachForMulticast({
     tokens: tokenDocs.docs.map(doc => doc.data().token),
-    notification: { title: event.title, body: event.body },
-    data: Object.fromEntries(Object.entries(event.payload || {}).map(([k, v]) => [k, String(v)])),
+    ...buildPush(event),
   });
 
   let transientFailures = 0;
@@ -128,7 +152,7 @@ export const deliverOutboxEvent = async (ref: DocumentReference, nowMs = Date.no
     const existingInbox = inboxRefs.length ? await db().getAll(...inboxRefs) : [];
     const inbox = db().batch();
     recipients.forEach((uid, index) => {
-      if (existingInbox[index]?.exists) return;
+      if (event.pushOnly === true || existingInbox[index]?.exists) return;
       inbox.set(inboxRefs[index], {
         notificationId: `${ref.id}_${uid}`,
         outboxId: ref.id,

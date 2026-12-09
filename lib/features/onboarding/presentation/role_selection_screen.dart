@@ -9,6 +9,7 @@ import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_cards.dart';
+import '../../business/presentation/solo_practice_screen.dart' show SoloPracticeEntry;
 
 class RoleSelectionScreen extends ConsumerWidget {
   const RoleSelectionScreen({super.key});
@@ -113,6 +114,8 @@ class RoleSelectionScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: AppSpacing.md),
+              const SoloPracticeEntry(),
             ],
           ),
         ),

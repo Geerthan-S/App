@@ -26,7 +26,7 @@ export const SubmitDoctorProfileSchema = z.object({
 export const CreateOrganizationSchema = z.object({
   legalName: z.string().min(2).max(150),
   displayName: z.string().min(2).max(150),
-  organizationType: z.enum(['hospital', 'clinic', 'nursing_home']),
+  organizationType: z.enum(['hospital', 'clinic', 'nursing_home', 'solo_practice']),
   registrationNumber: z.string().min(2).max(100),
   address: z.string().min(5).max(300),
   city: z.string().min(2).max(100),
@@ -37,6 +37,15 @@ export const CreateFacilitySchema = z.object({
   name: z.string().min(2).max(150),
   address: z.string().min(5).max(300),
   city: z.string().min(2).max(100),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  /** True when someone placed the pin; otherwise the position is only the city centre. */
+  pinned: z.boolean().default(false),
+});
+
+export const FacilityLocationSchema = z.object({
+  organizationId: DocIdSchema,
+  facilityId: DocIdSchema,
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
 });

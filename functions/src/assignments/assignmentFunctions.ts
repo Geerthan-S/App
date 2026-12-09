@@ -10,8 +10,12 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { db, nowTimestamp, getDateIntervals, intervalsOverlap, sanitizeCorrelationId } from '../shared/firestoreHelpers';
 import { domainCall } from '../shared/callable';
+import { FieldValue } from 'firebase-admin/firestore';
 import {
   requireAuth,
+  requireAdmin,
+  requireStepUpAuth,
+  staffRoleOf,
   requireOrgMember,
   isActiveOrgMemberInTx,
   activeOrgRoleInTx,
@@ -24,6 +28,10 @@ import { logAudit, stageAudit } from '../audit/auditLogger';
 import { enqueueNotification } from '../notifications/outbox';
 import { ScheduleInterval } from '../shared/types';
 import { getOfferExpiryHours } from '../shared/platformConfig';
+import { isFlagEnabled } from '../shared/businessConfig';
+import { posterStatsRef } from '../lastMinute/posterStats';
+import { PENDING_CANCELLATION } from '../cancellations/cancellationFunctions';
+import { assertSoloPracticeEligibleInTx } from '../hospitals/soloPractice';
 import {
   RESERVING_STATUSES,
   applyRelease,
@@ -94,6 +102,7 @@ export const atomicSelectDoctor = domainCall('atomicSelectDoctor', async (reques
     if (!orgSnap.exists || orgSnap.data()?.verificationState !== 'approved') {
       throw new DomainError('HOSPITAL_NOT_VERIFIED', 'Hospital must be verified to select doctors', correlationId);
     }
+    await assertSoloPracticeEligibleInTx(tx, orgSnap.data(), correlationId);
     if (!appSnap.exists) {
       throw new DomainError('RESOURCE_NOT_FOUND', 'Application not found', correlationId);
     }
@@ -104,7 +113,7 @@ export const atomicSelectDoctor = domainCall('atomicSelectDoctor', async (reques
       return { assignmentId: app.assignmentId as string, expiresAt: app.offerExpiresAt as string, replayed: true };
     }
 
-    if (duty.status !== 'published') {
+    if (duty.status !== 'published' && duty.status !== 'early_access') {
       throw new DomainError('INVALID_STATE_TRANSITION', `Cannot select candidate for duty in status ${duty.status}`, correlationId);
     }
     if (new Date(startAt).getTime() <= Date.now()) {
@@ -141,7 +150,7 @@ export const atomicSelectDoctor = domainCall('atomicSelectDoctor', async (reques
     const newRemaining = duty.remainingHeadcount - 1;
     tx.update(dutyRef, {
       remainingHeadcount: newRemaining,
-      status: newRemaining === 0 ? 'filled' : 'published',
+      status: newRemaining === 0 ? 'filled' : duty.status,
       version: duty.version + 1,
       updatedAt: nowTimestamp(),
     });
@@ -283,6 +292,9 @@ export const confirmAssignment = domainCall('confirmAssignment', async (request:
       updatedAt: nowTimestamp(),
     });
     setScheduleIntervalStatus(tx, scheduleSnaps, assignmentId, 'confirmed');
+    tx.set(posterStatsRef(asg.organizationId), {
+      organizationId: asg.organizationId, confirmedBookings: FieldValue.increment(1), updatedAt: nowTimestamp(),
+    }, { merge: true });
 
     // Deterministic grant ID: one grant per assignment, no duplicates on replay.
     const grantRef = db().collection('contactGrants').doc(`asg_${assignmentId}`);
@@ -483,10 +495,13 @@ export const completeAssignment = domainCall('completeAssignment', async (reques
 
 /**
  * CANCELLATION
- * Either party may cancel a selected or confirmed assignment. All reads happen
- * before any write; the status transition guards against restoring capacity twice.
+ * Either party may cancel an offer that is not accepted yet (`selected`), and
+ * platform staff may cancel either state. Once the mutual cancellation module
+ * is on, a confirmed booking needs both sides (cancellations/). All reads
+ * happen before any write; the status transition guards against restoring
+ * capacity twice.
  */
-export const cancelAssignment = domainCall('cancelAssignment', async (request: CallableRequest) => {
+const runCancellation = async (request: CallableRequest, staffOnly: boolean) => {
   const uid = requireAuth(request);
   const correlationId = sanitizeCorrelationId(request.data?.correlationId);
 
@@ -497,6 +512,9 @@ export const cancelAssignment = domainCall('cancelAssignment', async (request: C
   const { assignmentId } = parsed.data;
   const reason = parsed.data.reason ?? 'CANCELLATION_REQUESTED';
   const asgRef = db().collection('assignments').doc(assignmentId);
+  const hasStaffClaim = request.auth?.token?.isSupportAdmin === true || request.auth?.token?.isSuperAdmin === true;
+  if (staffOnly) requireAdmin(request, correlationId);
+  const mutualOnly = await isFlagEnabled('mutual_cancellation_enabled');
 
   const result = await db().runTransaction(async (tx) => {
     const asgSnap = await tx.get(asgRef);
@@ -505,16 +523,25 @@ export const cancelAssignment = domainCall('cancelAssignment', async (request: C
     }
     const asg = asgSnap.data()!;
 
-    const isDoctor = asg.doctorId === uid;
-    const isHospital = !isDoctor && await isActiveOrgMemberInTx(tx, uid, asg.organizationId);
-    if (!isDoctor && !isHospital) {
+    const isDoctor = !staffOnly && asg.doctorId === uid;
+    const isHospital = !staffOnly && !isDoctor && await isActiveOrgMemberInTx(tx, uid, asg.organizationId);
+    const isStaff = !isDoctor && !isHospital && hasStaffClaim;
+    if (!isDoctor && !isHospital && !isStaff) {
       throw new DomainError('PERMISSION_DENIED', 'You are not authorized to cancel this assignment', correlationId);
     }
+    if (isStaff) {
+      requireAdmin(request, correlationId);
+      requireStepUpAuth(request, correlationId, 600);
+    }
     if (asg.status === 'cancelled') {
-      return { replayed: true, isDoctor };
+      return { replayed: true };
     }
     if (!RESERVING_STATUSES.includes(asg.status)) {
       throw new DomainError('INVALID_STATE_TRANSITION', `Cannot cancel assignment in status ${asg.status}`, correlationId);
+    }
+    if (asg.status === 'confirmed' && mutualOnly && !isStaff) {
+      throw new DomainError('INVALID_STATE_TRANSITION',
+        'A confirmed booking needs both sides to agree. Use "Request cancellation" instead.', correlationId);
     }
 
     const reads = await readReservation(tx, asg, assignmentId);
@@ -528,21 +555,44 @@ export const cancelAssignment = domainCall('cancelAssignment', async (request: C
       updatedAt: nowTimestamp(),
     });
     applyRelease(tx, assignmentId, reads, isDoctor ? 'withdrawn' : 'rejected');
+    if (isHospital && asg.status === 'confirmed') {
+      tx.set(posterStatsRef(asg.organizationId), {
+        organizationId: asg.organizationId, cancellationsByPoster: FieldValue.increment(1), updatedAt: nowTimestamp(),
+      }, { merge: true });
+    }
+    // Staff ended the booking directly, so a pending request has nothing left to decide.
+    if (asg.cancellation?.requestId && PENDING_CANCELLATION.includes(asg.cancellation.status)) {
+      tx.update(asgRef, { 'cancellation.status': 'resolved' });
+      tx.update(db().collection('cancellationRequests').doc(asg.cancellation.requestId), {
+        status: 'resolved', decision: 'cancelled_directly', updatedAt: nowTimestamp(),
+      });
+    }
 
-    const actorRole = isDoctor ? 'doctor' : 'hospital_staff';
+    const actorRole = isDoctor ? 'doctor' : isHospital ? 'hospital_staff' : staffRoleOf(request);
     const event = assignmentEvent(asg, assignmentId, asg.status, 'cancelled', uid, actorRole, reason);
     tx.set(event.ref, event.data);
 
-    enqueueNotification(tx, {
-      dedupeKey: `asg_cancelled_${assignmentId}`,
-      eventType: 'assignment.cancelled',
-      ...(isDoctor ? { targetOrganizationId: asg.organizationId } : { targetUserId: asg.doctorId }),
-      title: 'Duty Assignment Cancelled',
-      body: isDoctor
-        ? 'The selected doctor cancelled this duty assignment'
-        : `${asg.facilityName ?? 'The hospital'} cancelled your duty assignment`,
-      payload: { assignmentId, dutyId: asg.dutyId },
-    });
+    const payload = { assignmentId, dutyId: asg.dutyId };
+    if (isDoctor || isStaff) {
+      enqueueNotification(tx, {
+        dedupeKey: isStaff ? `asg_cancelled_${assignmentId}_org` : `asg_cancelled_${assignmentId}`,
+        eventType: 'assignment.cancelled',
+        targetOrganizationId: asg.organizationId,
+        title: 'Duty Assignment Cancelled',
+        body: isDoctor ? 'The selected doctor cancelled this duty assignment' : 'HealthForce cancelled this duty assignment',
+        payload,
+      });
+    }
+    if (isHospital || isStaff) {
+      enqueueNotification(tx, {
+        dedupeKey: `asg_cancelled_${assignmentId}`,
+        eventType: 'assignment.cancelled',
+        targetUserId: asg.doctorId,
+        title: 'Duty Assignment Cancelled',
+        body: `${isStaff ? 'HealthForce' : asg.facilityName ?? 'The hospital'} cancelled your duty assignment`,
+        payload,
+      });
+    }
 
     stageAudit(tx, {
       actorId: uid,
@@ -555,8 +605,13 @@ export const cancelAssignment = domainCall('cancelAssignment', async (request: C
       result: 'SUCCESS',
       beforeSummary: { status: asg.status },
     });
-    return { replayed: false, isDoctor };
+    return { replayed: false };
   });
 
   return { success: true, assignmentId, status: 'cancelled', replayed: result.replayed };
-});
+};
+
+export const cancelAssignment = domainCall('cancelAssignment', request => runCancellation(request, false));
+
+/** The same cancellation for the admin portal, which has no App Check token. */
+export const staffCancelAssignment = domainCall('staffCancelAssignment', request => runCancellation(request, true), { audience: 'staff' });

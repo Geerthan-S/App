@@ -7,11 +7,15 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { db, nowTimestamp, sanitizeCorrelationId } from '../shared/firestoreHelpers';
 import { domainCall } from '../shared/callable';
 import { requireAuth, requireOrgAdmin } from '../security/guards';
-import { CreateOrganizationSchema, CreateFacilitySchema, DocIdSchema } from '../shared/schemas';
+import { CreateOrganizationSchema, CreateFacilitySchema, DocIdSchema, FacilityLocationSchema } from '../shared/schemas';
 import { DomainError } from '../shared/errors';
 import { z } from 'zod';
 import { stageAudit } from '../audit/auditLogger';
 import { verificationEvidenceRequired, testingModeNotice } from '../shared/runtime';
+import { posterStatsRef } from '../lastMinute/posterStats';
+import { cancellationRate } from '../cancellations/cancellationRules';
+import { dutyGeoFields } from '../duties/dutyGeo';
+import { SOLO_PRACTICE, createSoloPractice } from './soloPractice';
 
 export const createOrganizationDraft = domainCall('createOrganizationDraft', async (request: CallableRequest) => {
   const uid = requireAuth(request);
@@ -20,6 +24,10 @@ export const createOrganizationDraft = domainCall('createOrganizationDraft', asy
   const parsed = CreateOrganizationSchema.safeParse(request.data);
   if (!parsed.success) {
     throw new DomainError('VALIDATION_FAILED', 'Invalid organization details', correlationId, parsed.error.flatten().fieldErrors);
+  }
+
+  if (parsed.data.organizationType === SOLO_PRACTICE) {
+    return createSoloPractice(uid, parsed.data, correlationId);
   }
 
   const orgRef = db().collection('organizations').doc();
@@ -101,6 +109,7 @@ export const getMyOrganizations = domainCall('getMyOrganizations', async (reques
       city: data.city,
       verificationState: data.verificationState,
       verificationCaseId: data.verificationCaseId,
+      verificationBasis: data.verificationBasis ?? null,
       memberRole: member.data()?.role,
     };
   }));
@@ -120,7 +129,7 @@ export const addFacility = domainCall('addFacility', async (request: CallableReq
     throw new DomainError('VALIDATION_FAILED', 'Invalid facility details', correlationId, parsed.error.flatten().fieldErrors);
   }
 
-  const { organizationId, name, address, city, latitude, longitude } = parsed.data;
+  const { organizationId, name, address, city, latitude, longitude, pinned } = parsed.data;
   if (!DocIdSchema.safeParse(organizationId).success) {
     throw new DomainError('VALIDATION_FAILED', 'Invalid organization', correlationId);
   }
@@ -139,6 +148,7 @@ export const addFacility = domainCall('addFacility', async (request: CallableReq
       latitude,
       longitude,
     },
+    pinned,
     status: 'active',
     createdAt: nowTimestamp(),
     updatedAt: nowTimestamp(),
@@ -162,6 +172,40 @@ export const addFacility = domainCall('addFacility', async (request: CallableReq
   return { success: true, facilityId };
 }, { requireConsent: true });
 
+/** Duties that can still use a corrected position. */
+const REPOSITIONABLE_DUTIES = ['draft', 'early_access', 'published', 'paused', 'filled'];
+
+/** Places a facility's pin. Attendance checks and duty alerts measure from it, so open duties follow. */
+export const setFacilityLocation = domainCall('setFacilityLocation', async (request: CallableRequest) => {
+  const uid = requireAuth(request);
+  const correlationId = sanitizeCorrelationId(request.data?.correlationId);
+  const parsed = FacilityLocationSchema.safeParse(request.data);
+  if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Place the pin on the map', correlationId);
+  const { organizationId, facilityId, latitude, longitude } = parsed.data;
+  await requireOrgAdmin(uid, organizationId, correlationId);
+  const facilityRef = db().collection('organizations').doc(organizationId).collection('facilities').doc(facilityId);
+
+  const dutiesUpdated = await db().runTransaction(async tx => {
+    const [facility, duties] = await Promise.all([
+      tx.get(facilityRef),
+      tx.get(db().collection('duties').where('organizationId', '==', organizationId).where('status', 'in', REPOSITIONABLE_DUTIES).limit(300)),
+    ]);
+    if (!facility.exists) throw new DomainError('RESOURCE_NOT_FOUND', 'Facility not found', correlationId);
+    const geo = { latitude, longitude };
+    const mine = duties.docs.filter(d => d.data().facilityId === facilityId);
+    tx.update(facilityRef, { geo, pinned: true, updatedAt: nowTimestamp() });
+    mine.forEach(d => tx.update(d.ref, { ...dutyGeoFields({ geo }), updatedAt: nowTimestamp() }));
+    stageAudit(tx, {
+      actorId: uid, actorRole: 'hospital_staff', action: 'FACILITY_LOCATION_SET', targetType: 'facilities', targetId: facilityId,
+      reasonCode: 'MAP_PIN', correlationId, result: 'SUCCESS',
+      beforeSummary: { geo: facility.data()!.geo ?? null, pinned: facility.data()!.pinned === true },
+      afterSummary: { geo, organizationId, dutiesUpdated: mine.length },
+    });
+    return mine.length;
+  });
+  return { success: true, facilityId, dutiesUpdated };
+}, { requireConsent: true, rateLimit: { limit: 30, windowSeconds: 3600 } });
+
 const ProfileSchema = z.object({ organizationId: DocIdSchema }).passthrough();
 
 /**
@@ -181,11 +225,12 @@ export const getHospitalProfile = domainCall('getHospitalProfile', async (reques
   if (!data || (data.verificationState !== 'approved' && !member.exists)) {
     throw new DomainError('RESOURCE_NOT_FOUND', 'Hospital not found', correlationId);
   }
-  const [facilities, reviews, openDuties] = await Promise.all([
+  const [facilities, reviews, openDuties, stats] = await Promise.all([
     orgRef.collection('facilities').limit(20).get(),
     db().collection('feedback').where('targetId', '==', org.id).where('targetType', '==', 'organization')
       .orderBy('createdAt', 'desc').limit(30).get(),
     db().collection('duties').where('organizationId', '==', org.id).where('status', '==', 'published').count().get(),
+    posterStatsRef(org.id).get(),
   ]);
   const initialsOf = (name: unknown) => String(name ?? '').replace(/^dr\.?\s*/i, '').split(/\s+/).filter(Boolean)
     .slice(0, 2).map(part => `${part[0].toUpperCase()}.`).join(' ') || 'Doctor';
@@ -199,6 +244,12 @@ export const getHospitalProfile = domainCall('getHospitalProfile', async (reques
     verified: data.verificationState === 'approved',
     isDemo: data.isDemo === true,
     openDuties: openDuties.data().count,
+    // Counts only; reasons are never shown.
+    cancellations: {
+      confirmedBookings: Number(stats.data()?.confirmedBookings ?? 0),
+      cancelledByPoster: Number(stats.data()?.cancellationsByPoster ?? 0),
+      cancellationRate: cancellationRate(stats.data()),
+    },
     facilities: facilities.docs.map(f => ({ name: f.data().name ?? null, address: f.data().address ?? null, city: f.data().city ?? null })),
     reviews: reviews.docs.map(r => ({
       rating: Number(r.data().rating ?? 0),

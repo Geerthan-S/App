@@ -5,6 +5,7 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_cards.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../business/presentation/booking_cancellation.dart' show CancellationDisclosure;
 import '../../hospital/data/hospital_repository.dart';
 
 class HospitalInfoScreen extends StatefulWidget {
@@ -173,6 +174,7 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
                     ],
                   ),
                 ],
+                CancellationDisclosure(cancellations: org['cancellations'] as Map?),
               ],
             ),
           ),

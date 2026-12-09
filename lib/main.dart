@@ -22,6 +22,7 @@ import 'core/errors/error_screens.dart';
 import 'core/widgets/connectivity_gate.dart';
 import 'core/widgets/app_release_gate.dart';
 import 'core/services/crash_reporting.dart';
+import 'core/services/push_message_handler.dart';
 import 'core/services/push_registration_service.dart';
 import 'core/services/demo_content_service.dart';
 import 'core/config/backend_config.dart';
@@ -67,6 +68,7 @@ void main() {
 
         // Register this device for push on every sign-in and token rotation.
         PushRegistrationService.start();
+        PushMessageHandler.start();
         // Client-review sample content; a no-op unless the demo workspace is on.
         DemoContentService.start();
       } catch (e, st) {

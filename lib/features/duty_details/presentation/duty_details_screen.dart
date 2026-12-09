@@ -26,6 +26,9 @@ import '../../../core/localization/language_provider.dart';
 import '../../duty_marketplace/data/duty_repository.dart';
 import '../../doctor_profile/data/doctor_repository.dart';
 import '../../../core/errors/error_envelope.dart';
+import '../../business/data/business_repository.dart';
+import '../../business/presentation/booking_cancellation.dart';
+import '../../hospital/data/hospital_repository.dart';
 import '../../chat/data/chat_repository.dart';
 import '../../settings/data/account_repository.dart' show callableErrorMessage;
 
@@ -41,6 +44,7 @@ class DutyDetailsScreen extends ConsumerStatefulWidget {
 class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
   bool _hasApplied = false;
   Map<String, dynamic>? _doctorProfile;
+  Map<dynamic, dynamic>? _posterCancellations;
 
   @override
   void initState() {
@@ -49,6 +53,19 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
       if (mounted) setState(() => _doctorProfile = p);
     });
     _checkApplied();
+    _loadPosterHistory();
+  }
+
+  /// How often the poster cancelled confirmed bookings, once that module is on.
+  Future<void> _loadPosterHistory() async {
+    final orgId = widget.duty['organizationId'] as String? ?? '';
+    if (orgId.isEmpty || !BusinessFeatures.isOn(await BusinessFeatures.load(), 'mutual_cancellation_enabled')) return;
+    try {
+      final profile = await HospitalRepository.getHospitalProfile(orgId);
+      if (mounted) setState(() => _posterCancellations = profile['cancellations'] as Map?);
+    } catch (_) {
+      // Extra information only; the duty stays usable without it.
+    }
   }
 
   /// A duty the doctor already applied to shows its state, not "Apply".
@@ -591,6 +608,7 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
                   Text(
                     [
                       if (duty['isVerifiedOrg'] == true) 'Verified facility',
+                      if (duty['organizationType'] == 'solo_practice') 'Posted by an individual doctor',
                       if (department.isNotEmpty) department,
                       if (location.isNotEmpty) location,
                     ].join(' · '),
@@ -598,8 +616,10 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
                       colors.textSecondary,
                     ).copyWith(fontSize: 13),
                   ),
+                  CancellationDisclosure(cancellations: _posterCancellations),
                   const SizedBox(height: 14),
-                  OutlinedButton.icon(
+                  // Shown once the duty carries its facility's map position.
+                  if (duty['geo'] is Map) OutlinedButton.icon(
                     icon: const Icon(Icons.near_me_outlined, size: 16),
                     label: Text(loc.translate('openInMaps')),
                     style: OutlinedButton.styleFrom(
@@ -609,8 +629,8 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
                     ),
                     onPressed: () {
                       LocationService.launchNavigationIntent(
-                        13.0827,
-                        80.2707,
+                        ((duty['geo'] as Map)['latitude'] as num).toDouble(),
+                        ((duty['geo'] as Map)['longitude'] as num).toDouble(),
                         label: duty['facilityName'] as String? ?? '',
                       );
                     },

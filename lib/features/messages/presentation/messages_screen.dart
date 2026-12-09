@@ -12,6 +12,11 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../doctor_profile/data/doctor_repository.dart';
 import '../../../core/errors/error_envelope.dart';
 import '../../chat/presentation/chats_screen.dart' show ChatButton;
+import '../../business/data/cancellation_repository.dart' show BookingSide;
+import '../../business/presentation/attendance_scanner_screen.dart';
+import '../../business/presentation/booking_cancellation.dart';
+import '../../business/presentation/booking_financing.dart';
+import '../../safety/presentation/sos_button.dart';
 
 class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
@@ -613,9 +618,27 @@ class _AssignmentTileState extends State<_AssignmentTile> {
               ),
             ],
 
-            // Confirmed / in-progress: contact
+            // A shift in progress: SOS comes first
+            if (status == 'in_progress') ...[
+              const SizedBox(height: AppSpacing.sm),
+              _ActionIndent(child: SosButton(assignmentId: widget.assignment['assignmentId'] as String)),
+            ],
+
+            // Confirmed / in-progress: QR attendance and contact
             if (isConfirmed) ...[
               const SizedBox(height: AppSpacing.sm),
+              _ActionIndent(
+                child: AppButton(
+                  label: status == 'confirmed' ? 'Check in (scan QR)' : 'Check out (scan QR)',
+                  icon: Icons.qr_code_scanner,
+                  onPressed: () => AttendanceScannerScreen.open(
+                    context,
+                    checkIn: status == 'confirmed',
+                    facilityName: widget.assignment['facilityName'] as String? ?? 'the hospital',
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
               _ActionIndent(
                 child: AppSecondaryButton(
                   label: 'View hospital contact',
@@ -623,7 +646,27 @@ class _AssignmentTileState extends State<_AssignmentTile> {
                   onPressed: _showContact,
                 ),
               ),
+              _ActionIndent(
+                child: BookingCancellation(
+                  assignmentId: widget.assignment['assignmentId'] as String,
+                  status: status,
+                  cancellation: widget.assignment['cancellation'] as Map?,
+                  start: start,
+                  amount: widget.assignment['amount'] as num? ?? 0,
+                  side: BookingSide.doctor,
+                ),
+              ),
             ],
+
+            // Paid by a lending partner, when the poster arranged it
+            if (isConfirmed || isCompleted)
+              _ActionIndent(
+                child: BookingFinancing(
+                  assignmentId: widget.assignment['assignmentId'] as String,
+                  status: status,
+                  side: BookingSide.doctor,
+                ),
+              ),
 
             // Completed: review
             if (isCompleted) ...[

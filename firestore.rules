@@ -32,6 +32,17 @@ service cloud.firestore {
 
     // Only active memberships grant tenant access. Memberships written before
     // the status field existed are active.
+    // Premium doctors see early-access duties. premiumUntilMs is written by the server only.
+    function isPremiumMember() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/subscriptions/$(request.auth.uid)).data.get('premiumUntilMs', 0) > request.time.toMillis();
+    }
+
+    function isChannelMember(channelId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/channels/$(channelId)/members/$(request.auth.uid));
+    }
+
     function isOrgMember(orgId) {
       return isAuthenticated() &&
         exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
@@ -101,6 +112,11 @@ service cloud.firestore {
         allow read: if isOrgMember(orgId) || isVerifier();
         allow write: if false;
       }
+
+      // Notes staff keep about a poster; never shown to the organization.
+      match /staffNotes/{noteId} {
+        allow read, write: if false;
+      }
     }
 
     // =========================================================================
@@ -109,6 +125,7 @@ service cloud.firestore {
     match /duties/{dutyId} {
       // Doctors can read published/filled duties; Org members can read their own
       allow read: if (isAuthenticated() && (resource.data.status in ['published', 'filled', 'in_progress', 'completed'])) ||
+                     (resource.data.status == 'early_access' && isPremiumMember()) ||
                      (resource != null && isOrgMember(resource.data.organizationId)) ||
                      isSupportAdmin();
       allow create, update, delete: if false; // Mutated strictly via Cloud Functions
@@ -357,6 +374,165 @@ service cloud.firestore {
         isOrgMember(resource.data.organizationId) ||
         isSupportAdmin() || isSuperAdmin()
       );
+      allow write: if false;
+    }
+
+    // =========================================================================
+    // BUSINESS MODULES (docs/business/) — all writes go through Cloud Functions
+    // =========================================================================
+    match /attendance/{assignmentId} {
+      allow read: if isAuthenticated() && (
+        resource.data.doctorId == request.auth.uid ||
+        isOrgMember(resource.data.organizationId) ||
+        isSupportAdmin()
+      );
+      allow write: if false;
+    }
+
+    match /paymentOrders/{orderId} {
+      allow read: if isAuthenticated() && (
+        resource.data.payerUid == request.auth.uid ||
+        resource.data.doctorId == request.auth.uid ||
+        (resource.data.organizationId != null && isOrgMember(resource.data.organizationId)) ||
+        isSupportAdmin()
+      );
+      allow write: if false;
+    }
+
+    match /subscriptions/{uid} {
+      allow read: if isOwner(uid) || isSupportAdmin();
+      allow write: if false;
+    }
+
+    // Private standby list for the last-minute service: only the doctor sees their own entry.
+    match /standbyPool/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // Financing with a lending partner: the borrower and the paid doctor follow it. The Key Fact
+    // Statement holds the borrower's loan terms, so only the borrower reads it.
+    match /financingRequests/{assignmentId} {
+      allow read: if isAuthenticated() && (
+        resource == null ||
+        resource.data.borrowerUid == request.auth.uid ||
+        resource.data.payeeDoctorId == request.auth.uid
+      );
+      allow write: if false;
+
+      match /private/{docId} {
+        allow read: if isAuthenticated() && (resource == null || resource.data.borrowerUid == request.auth.uid);
+        allow write: if false;
+      }
+    }
+
+    // Direct messages: only the two participants. Staff see a message only when it is reported.
+    function isThreadParticipant(threadId) {
+      return isAuthenticated() &&
+        request.auth.uid in get(/databases/$(database)/documents/directThreads/$(threadId)).data.participants;
+    }
+
+    match /directThreads/{threadId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      allow write: if false;
+
+      match /members/{memberUid} {
+        allow read: if isThreadParticipant(threadId);
+        allow write: if false;
+      }
+
+      match /messages/{messageId} {
+        allow read: if isThreadParticipant(threadId);
+        allow write: if false;
+      }
+    }
+
+    // Who someone blocked, and their thread mutes, are theirs alone.
+    match /userBlocks/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /threadSettings/{settingId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // SOS incidents hold live location: the doctor and support staff only.
+    match /sosIncidents/{incidentId} {
+      allow read: if isAuthenticated() && (resource.data.doctorId == request.auth.uid || isSupportAdmin());
+      allow write: if false;
+    }
+
+    // Where a premium doctor wants duty alerts: their own location, so nobody else reads it.
+    match /doctorAlertPrefs/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /delayedAlerts/{alertId} {
+      allow read, write: if false;
+    }
+
+    // Both sides of a booking follow its cancellation request.
+    match /cancellationRequests/{requestId} {
+      allow read: if isAuthenticated() && (
+        resource.data.doctorId == request.auth.uid ||
+        isOrgMember(resource.data.organizationId) ||
+        isSupportAdmin()
+      );
+      allow write: if false;
+    }
+
+    // Withdrawals: reviews, poster counters and alert lists are staff-only, read through callables.
+    match /withdrawalReviews/{reviewId} {
+      allow read, write: if false;
+    }
+
+    match /posterStats/{organizationId} {
+      allow read, write: if false;
+    }
+
+    match /lastMinuteAlerts/{dutyId} {
+      allow read, write: if false;
+    }
+
+    match /channels/{channelId} {
+      allow read: if isAuthenticated() && (
+        (resource.data.visibility == 'public' && resource.data.status == 'active') ||
+        isChannelMember(channelId) ||
+        isSupportAdmin()
+      );
+      allow write: if false;
+
+      match /members/{memberUid} {
+        allow read: if isChannelMember(channelId) || isSupportAdmin();
+        allow write: if false;
+      }
+
+      match /messages/{messageId} {
+        allow read: if isChannelMember(channelId) || isSupportAdmin();
+        allow write: if false;
+      }
+    }
+
+    match /channelMemberships/{membershipId} {
+      allow read: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /aiThreads/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    match /aiUsage/{uid} {
+      allow read: if isOwner(uid);
       allow write: if false;
     }
   }

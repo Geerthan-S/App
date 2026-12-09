@@ -2,6 +2,13 @@
  * Application GoRouter Configuration with Auth & Role Routing
  */
 
+import '../../features/business/presentation/premium_screen.dart';
+import '../../features/business/presentation/solo_practice_screen.dart';
+import '../../features/safety/presentation/safety_screen.dart';
+import '../../features/channels/presentation/channels_screen.dart';
+import '../../features/channels/domain/chat_models.dart';
+import '../../features/channels/presentation/channel_screen.dart';
+import '../../features/channels/presentation/ai_assistant_screen.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -42,7 +49,8 @@ import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/chat/presentation/chats_screen.dart';
 import '../../features/chat/data/chat_repository.dart';
 
-final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
+/// Also used to show an SOS dialog from a push, which has no screen of its own.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Bridges a [Stream] into a [Listenable] so GoRouter re-evaluates its
 /// `redirect` callback whenever Firebase's auth state changes.
@@ -66,7 +74,7 @@ class GoRouterRefreshStream extends ChangeNotifier {
 bool get _firebaseReady => Firebase.apps.isNotEmpty;
 
 final appRouter = GoRouter(
-  navigatorKey: _rootNavigatorKey,
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/login',
   refreshListenable: GoRouterRefreshStream(
     _firebaseReady ? FirebaseAuth.instance.authStateChanges() : const Stream<User?>.empty(),
@@ -217,6 +225,26 @@ final appRouter = GoRouter(
           conversationId: extra['conversationId'] as String,
           viewer: extra['side'] == 'organization' ? ChatSide.organization : ChatSide.doctor,
           title: extra['title'] as String? ?? 'Chat',
+        );
+      },
+    ),
+    GoRoute(path: '/premium', builder: (context, state) => const PremiumScreen()),
+    GoRoute(path: '/safety', builder: (context, state) => const SafetyScreen()),
+    GoRoute(path: '/solo-practice', builder: (context, state) => const SoloPracticeScreen()),
+    GoRoute(path: '/channels', builder: (context, state) => const ChannelsScreen()),
+    GoRoute(path: '/ai-assistant', builder: (context, state) => const AiAssistantScreen()),
+    GoRoute(
+      path: '/channel',
+      redirect: (context, state) {
+        final extra = state.extra;
+        return extra is Map && (extra['channelId'] is String || extra['threadId'] is String) ? null : '/channels';
+      },
+      builder: (context, state) {
+        final extra = state.extra as Map;
+        final threadId = extra['threadId'] as String?;
+        return ChannelScreen(
+          chat: threadId != null ? ChatRef.direct(threadId) : ChatRef.channel(extra['channelId'] as String),
+          name: extra['name'] as String? ?? 'Chat',
         );
       },
     ),
