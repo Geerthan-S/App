@@ -8,15 +8,16 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <!-- QR attendance scanning, location check at scan time, voice notes -->
+    <!-- QR attendance scanning, location check at scan time -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-    <!-- Keeps sending the position during an active SOS while the screen is off. Started only from
-         the SOS screen, with a visible notification; no background-location permission is used. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <!-- v1.0 scope cut (docs/launch/production-launch-plan.md §2a): voice notes (channels_media_enabled)
+         and SOS tracking (sos_enabled) are off, so their permissions are stripped, plugin manifests
+         included. Change "remove" back to a plain declaration when those flags are switched on. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove"/>
     <!-- open_filex declares these for shared storage; the app only opens files from its own cache. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
