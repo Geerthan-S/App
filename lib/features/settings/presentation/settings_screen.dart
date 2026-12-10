@@ -18,6 +18,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../business/data/business_repository.dart';
 import '../../business/presentation/solo_practice_screen.dart' show SoloPracticeEntry;
 import '../../../core/services/push_registration_service.dart';
+import '../../business/presentation/hospital_payments_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -67,6 +68,12 @@ class SettingsScreen extends ConsumerWidget {
                   title: 'Premium & standby',
                   subtitle: 'Early access, last-minute duties and plans',
                   onTap: () => context.push('/premium'),
+                ),
+                ListRow(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Payments',
+                  subtitle: 'Booking fees and receipts',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HospitalPaymentsScreen())),
                 ),
                 ListRow(
                   icon: Icons.forum_outlined,

@@ -112,8 +112,9 @@ export const recordPaymentAction = domainCall('recordPaymentAction', async (requ
     const snap = await tx.get(orderRef(orderId));
     if (!snap.exists) throw new DomainError('RESOURCE_NOT_FOUND', 'Order not found', correlationId);
     const order = snap.data()!;
-    if (order.provider !== 'manual') {
-      throw new DomainError('INVALID_STATE_TRANSITION', 'Only manual-provider orders are recorded by staff', correlationId);
+    // UPI orders too: a payment the bank alert could not match is recorded by staff.
+    if (order.provider !== 'manual' && order.provider !== 'upi') {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'Only manual and UPI orders are recorded by staff', correlationId);
     }
     // Money can arrive for a last-minute request that was withdrawn unpaid: record it, then refund it.
     const lateMoney = action === 'payment_received' && order.type === 'last_minute' && order.status === 'cancelled';
@@ -232,36 +233,51 @@ export const syncDutyBookingOrder = onDocumentWritten('assignments/{assignmentId
   if (!after || before?.status === after.status) return;
   const assignmentId = event.params.assignmentId;
   const ref = orderRef(`duty_${assignmentId}`);
+  const doctorRef = orderRef(`dutydoc_${assignmentId}`);
 
   if (after.status === 'confirmed' && before?.status !== 'confirmed') {
     if (!(await isFlagEnabled('payments_enabled'))) return;
     const policy = await getBusinessConfig('payment_policy');
-    const breakdown = policy.provider === 'razorpay'
-      ? platformFeeCharges(policy.platformFeeInr, policy.gstRatePercent)
-      : dutyBookingCharges(Number(after.termsSnapshot?.amount ?? 0), policy.platformFeeInr, policy.gstRatePercent);
+    // Only manual mode holds the doctor's pay; razorpay and upi take the fee alone.
+    const hospital = policy.provider === 'manual'
+      ? dutyBookingCharges(Number(after.termsSnapshot?.amount ?? 0), policy.platformFeeInr, policy.gstRatePercent)
+      : platformFeeCharges(policy.platformFeeInr, policy.gstRatePercent);
+    const doctor = platformFeeCharges(policy.doctorFeeInr, policy.gstRatePercent);
+    const description = `${after.specialtyName ?? 'Duty'} at ${after.facilityName ?? 'hospital'}`;
     await db().runTransaction(async tx => {
-      if ((await tx.get(ref)).exists) return;
-      stageOrder(tx, {
-        orderId: ref.id,
-        type: 'duty_booking',
-        payerUid: null,
-        organizationId: after.organizationId,
-        doctorId: after.doctorId,
-        assignmentId,
-        dutyId: after.dutyId,
-        description: `${after.specialtyName ?? 'Duty'} at ${after.facilityName ?? 'hospital'}`,
-        breakdown,
-      }, policy, 'system:payments');
-      enqueueNotification(tx, {
-        dedupeKey: `payment_due_${assignmentId}`,
-        eventType: 'payment.due',
-        targetOrganizationId: after.organizationId,
-        title: 'Payment due for confirmed duty',
-        body: breakdown.passThroughPaise > 0
-          ? `Pay ₹${(breakdown.totalPaise / 100).toFixed(2)} for ${after.doctorName ?? 'the doctor'}'s shift. The doctor is paid after check-out.`
-          : `Pay the ₹${(breakdown.totalPaise / 100).toFixed(2)} booking fee for ${after.doctorName ?? 'the doctor'}'s shift.`,
-        payload: { orderId: ref.id, assignmentId },
-      });
+      const [hospitalSnap, doctorSnap] = await Promise.all([tx.get(ref), tx.get(doctorRef)]);
+      // A zero total (free launch period) creates no order: there is nothing to pay.
+      if (!hospitalSnap.exists && hospital.totalPaise > 0) {
+        stageOrder(tx, {
+          orderId: ref.id, type: 'duty_booking', payerUid: null, organizationId: after.organizationId,
+          doctorId: after.doctorId, assignmentId, dutyId: after.dutyId, description, breakdown: hospital,
+        }, policy, 'system:payments');
+        enqueueNotification(tx, {
+          dedupeKey: `payment_due_${assignmentId}`,
+          eventType: 'payment.due',
+          targetOrganizationId: after.organizationId,
+          title: 'Payment due for confirmed duty',
+          body: hospital.passThroughPaise > 0
+            ? `Pay ₹${(hospital.totalPaise / 100).toFixed(2)} for ${after.doctorName ?? 'the doctor'}'s shift. The doctor is paid after check-out.`
+            : `Pay the ₹${(hospital.totalPaise / 100).toFixed(2)} booking fee for ${after.doctorName ?? 'the doctor'}'s shift.`,
+          payload: { orderId: ref.id, assignmentId },
+        });
+      }
+      if (!doctorSnap.exists && doctor.totalPaise > 0 && after.doctorId) {
+        // The doctor pays their own fee: payerUid, not the hospital's organizationId.
+        stageOrder(tx, {
+          orderId: doctorRef.id, type: 'duty_booking', payerUid: after.doctorId, organizationId: null,
+          doctorId: after.doctorId, assignmentId, dutyId: after.dutyId, description, breakdown: doctor,
+        }, policy, 'system:payments');
+        enqueueNotification(tx, {
+          dedupeKey: `payment_due_doctor_${assignmentId}`,
+          eventType: 'payment.due',
+          targetUserId: after.doctorId,
+          title: 'Booking fee due',
+          body: `Pay the ₹${(doctor.totalPaise / 100).toFixed(2)} booking fee for your shift at ${after.facilityName ?? 'the hospital'}.`,
+          payload: { orderId: doctorRef.id, assignmentId },
+        });
+      }
     });
     return;
   }
@@ -269,16 +285,18 @@ export const syncDutyBookingOrder = onDocumentWritten('assignments/{assignmentId
   const terminal = after.status === 'completed' ? 'completed' : ['cancelled', 'expired'].includes(after.status) ? 'released' : null;
   if (!terminal) return;
   await db().runTransaction(async tx => {
-    const snap = await tx.get(ref);
-    if (!snap.exists) return;
-    const order = snap.data()!;
-    // A fee-only order (no doctor pay held) is finished once paid.
-    if (terminal === 'completed' && order.status === 'paid' && order.breakdown.passThroughPaise > 0) {
-      transitionOrder(tx, ref.id, 'payout_due', { kind: 'payout_due', amountPaise: order.breakdown.passThroughPaise, actorId: 'system:payments' });
-    } else if (terminal === 'released' && order.status === 'paid') {
-      transitionOrder(tx, ref.id, 'refund_due', { kind: 'refund_due', amountPaise: order.totalPaise, actorId: 'system:payments', details: { reason: `ASSIGNMENT_${String(after.status).toUpperCase()}` } }, { refundAmountPaise: order.totalPaise });
-    } else if (terminal === 'released' && order.status === 'awaiting_payment') {
-      transitionOrder(tx, ref.id, 'cancelled', { kind: 'order_cancelled', amountPaise: 0, actorId: 'system:payments' });
+    const snaps = await Promise.all([tx.get(ref), tx.get(doctorRef)]);
+    for (const snap of snaps) {
+      if (!snap.exists) continue;
+      const order = snap.data()!;
+      // A fee-only order (no doctor pay held) is finished once paid.
+      if (terminal === 'completed' && order.status === 'paid' && order.breakdown.passThroughPaise > 0) {
+        transitionOrder(tx, snap.id, 'payout_due', { kind: 'payout_due', amountPaise: order.breakdown.passThroughPaise, actorId: 'system:payments' });
+      } else if (terminal === 'released' && order.status === 'paid') {
+        transitionOrder(tx, snap.id, 'refund_due', { kind: 'refund_due', amountPaise: order.totalPaise, actorId: 'system:payments', details: { reason: `ASSIGNMENT_${String(after.status).toUpperCase()}` } }, { refundAmountPaise: order.totalPaise });
+      } else if (terminal === 'released' && order.status === 'awaiting_payment') {
+        transitionOrder(tx, snap.id, 'cancelled', { kind: 'order_cancelled', amountPaise: 0, actorId: 'system:payments' });
+      }
     }
   });
 });

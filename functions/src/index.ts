@@ -106,6 +106,7 @@ export {
 export { issueAttendanceCode, scanAttendanceCode, acknowledgeAttendance } from './attendance/attendanceFunctions';
 export { recordPaymentAction, listPaymentOrders, syncDutyBookingOrder } from './payments/paymentFunctions';
 export { startRazorpayPayment, confirmRazorpayPayment, razorpayWebhook, refundRazorpayOrder } from './payments/razorpay';
+export { startUpiPayment, bankAlertInbound, getBookingFees, listUnmatchedUpiCredits, resolveUpiCredit } from './payments/upi';
 export { setDutyAlertPreferences, releaseDelayedAlerts } from './subscriptions/alertPreferences';
 export {
   requestSubscription, grantSubscription, listSubscribers, releaseEarlyAccessDuties, getBusinessFeatures,

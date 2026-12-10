@@ -103,12 +103,32 @@ function openOrder(order, onDone) {
         if (ok) { modal.close(); toast('Refund sent and recorded in the ledger.'); onDone(); }
       },
     }, 'Refund via Razorpay'));
-  } else if (actions.length && order.provider === 'manual') {
+  } else if (actions.length && (order.provider === 'manual' || order.provider === 'upi')) {
     modal.showFoot(...actions.map(([action, label]) => h('button', {
       class: `btn ${action === 'cancel' || action === 'refund_sent' ? 'btn-secondary' : 'btn-primary'}`, type: 'button',
       onclick: () => { modal.close(); recordMoney(order, action, label, onDone); },
     }, label)));
   }
+}
+
+/** Bank-verified UPI credits that matched no order (paid late, paid twice, wrong amount). */
+async function unmatchedCreditsCard(ctx) {
+  const { credits } = await invoke('listUnmatchedUpiCredits');
+  const settle = async credit => {
+    const ok = await actionDialog({
+      title: `Settle UPI credit ${credit.reference}?`,
+      message: `${inr(credit.amountPaise)} reached the bank but matched no order${credit.candidateOrderId ? ` (closest: ${credit.candidateOrderId})` : ''}. Record it on the right order with this UTR, or refund it, then note what you did.`,
+      reason: false, confirmLabel: 'Mark settled',
+      onConfirm: ({ notes }) => invoke('resolveUpiCredit', { reference: credit.reference, note: notes || '' }),
+    });
+    if (ok) { toast('Settled.'); ctx.rerender(); }
+  };
+  return card('UPI credits to check', 'Verified by the bank, but no order matched them automatically.', table([
+    { label: 'UTR', render: c => h('span', { class: 'mono' }, c.reference) },
+    { label: 'Amount', render: c => h('span', { class: 'mono' }, inr(c.amountPaise)) },
+    { label: 'Received', render: c => fmtRelative(c.receivedAt) },
+    { label: '', render: c => h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => settle(c) }, 'Settle') },
+  ], credits, { emptyTitle: 'Nothing to check' }));
 }
 
 export async function renderPayments(root, ctx) {
@@ -120,10 +140,12 @@ export async function renderPayments(root, ctx) {
   add(root,
     pageHead('Payments', 'Duty bookings, plan purchases and last-minute charges. Every movement of money is written to the ledger.',
       h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => ctx.rerender() }, icon('refresh'), 'Refresh')),
-    provider === 'manual' ? h('div', { class: 'alert alert-info' },
-      'Manual mode: payers pay by UPI or bank transfer using your instructions, and staff record each payment, payout and refund here.') :
-      h('div', { class: 'alert alert-info' },
-        'Razorpay mode: hospitals pay the booking fee in the app; payments are confirmed by Razorpay automatically. Refund paid orders from the order.'),
+    h('div', { class: 'alert alert-info' }, {
+      manual: 'Manual mode: payers pay by UPI or bank transfer using your instructions, and staff record each payment, payout and refund here.',
+      razorpay: 'Razorpay mode: hospitals pay the booking fee in the app; payments are confirmed by Razorpay automatically. Refund paid orders from the order.',
+      upi: 'UPI mode: hospitals and doctors pay the booking fee to your UPI ID; the bank\'s alert email marks each order paid. Refund by UPI and record it on the order.',
+    }[provider]),
+    provider === 'upi' ? await unmatchedCreditsCard(ctx) : null,
     paymentsOn ? null : h('div', { class: 'alert alert-warn' }, 'Duty-booking payments are off (Feature Flags → payments_enabled). Plan and last-minute orders still appear here.'),
     h('div', { class: 'grid grid-3' },
       card('Collected', 'Paid orders in this list', h('div', { class: 'stat' }, inr(data.totals.paidPaise))),
@@ -236,10 +258,16 @@ const FIELDS = {
     ['checkInOpensMinutesBefore', 'Check-in opens', 'minutes before start', 'Earliest time a check-in code can be shown.'],
   ]],
   payment_policy: ['Payments', 'Fees, GST and payment instructions', [
-    ['provider', 'How payers pay', ['manual', 'razorpay'], 'manual: UPI or bank transfer, recorded by staff. razorpay: Razorpay Checkout in the app for the fee only; the hospital pays the doctor directly.'],
-    ['platformFeeInr', 'Platform fee per booking', '₹', 'Added to each duty booking.'],
+    ['provider', 'How payers pay', ['manual', 'razorpay', 'upi'], 'manual: UPI or bank transfer, recorded by staff. razorpay: Razorpay Checkout for the fee only. upi: the fee is paid to your UPI ID and confirmed from the bank\'s alert email. In razorpay and upi mode the hospital pays the doctor directly.'],
+    ['listFeeInr', 'Usual booking fee', '₹', 'Shown struck out while the fees charged are lower, e.g. ₹49 → ₹0.'],
+    ['platformFeeInr', 'Hospital fee per booking (charged)', '₹', 'Charged to the hospital for each confirmed duty. 0 = free.'],
+    ['doctorFeeInr', 'Doctor fee per booking (charged)', '₹', 'Charged to the doctor for each confirmed duty. 0 = free.'],
     ['gstRatePercent', 'GST rate', '%', 'Applied to platform charges only, never to the doctor’s pay.'],
     ['manualInstructions', 'Payment instructions', 'text', 'Shown to payers in manual mode, e.g. your UPI ID.'],
+    ['upiId', 'Merchant UPI ID', 'text', 'upi mode: the current account\'s UPI ID, e.g. healthforce@icici.'],
+    ['upiPayeeName', 'Payee name', 'text', 'Shown in the payer\'s UPI app.'],
+    ['bankAlertDomains', 'Bank alert email domains', 'list', 'upi mode: the bank\'s signing domain, e.g. icicibank.com. Comma-separated.'],
+    ['bankAccountLast4', 'Account number, last 4 digits', 'text', 'upi mode: an alert must mention this account, so alerts for other accounts never count.'],
   ]],
   last_minute_policy: ['Last-minute service', 'Confirmation charge and search window', [
     ['windowHours', 'Qualifies when starting within', 'hours', 'Only duties starting this soon can request the service.'],
@@ -274,8 +302,8 @@ function policyCard(key, entry, canEdit, ctx) {
       const value = entry.value[field];
       const input = Array.isArray(unit)
         ? h('select', { class: 'select', disabled: !canEdit }, unit.map(o => h('option', { value: o, selected: o === value }, humanize(o))))
-        : unit === 'text'
-        ? h('input', { class: 'input', value: value ?? '', disabled: !canEdit, maxlength: 500 })
+        : unit === 'text' || unit === 'list'
+        ? h('input', { class: 'input', value: Array.isArray(value) ? value.join(', ') : value ?? '', disabled: !canEdit, maxlength: 500 })
         : h('input', { class: 'input', type: 'number', step: 'any', value: String(value ?? ''), disabled: !canEdit });
       inputs[field] = [input, unit];
       return h('div', { class: 'field' }, h('label', {}, `${label}${unit && unit !== 'text' && !Array.isArray(unit) ? ` (${unit})` : ''}`), input,
@@ -289,8 +317,9 @@ function policyCard(key, entry, canEdit, ctx) {
     const value = { ...entry.value };
     for (const [field, [input, unit]] of Object.entries(inputs)) {
       const isText = unit === 'text' || Array.isArray(unit);
-      value[field] = isText ? input.value.trim() : Number(input.value);
-      if (!isText && !Number.isFinite(value[field])) { err.textContent = 'Enter numbers only.'; err.hidden = false; return; }
+      value[field] = unit === 'list' ? input.value.split(',').map(v => v.trim()).filter(Boolean)
+        : isText ? input.value.trim() : Number(input.value);
+      if (!isText && unit !== 'list' && !Number.isFinite(value[field])) { err.textContent = 'Enter numbers only.'; err.hidden = false; return; }
     }
     const ok = await actionDialog({
       title: `Save ${title.toLowerCase()} settings?`, message: 'Applies immediately and is recorded in the audit trail.',

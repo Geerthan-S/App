@@ -26,6 +26,7 @@ import '../../settings/data/account_repository.dart' show callableErrorMessage;
 import '../../../core/services/demo_content_service.dart';
 import '../../../core/errors/error_envelope.dart';
 import '../../../core/config/backend_config.dart';
+import '../../business/presentation/booking_fee_note.dart';
 
 class HospitalDashboardScreen extends ConsumerStatefulWidget {
   const HospitalDashboardScreen({super.key});
@@ -258,6 +259,7 @@ class _HospitalDashboardScreenState
                         ),
                       ),
                     ),
+                  const BookingFeeNote(hospital: true),
                   const SizedBox(height: AppSpacing.md),
                 ],
               ),

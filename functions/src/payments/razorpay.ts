@@ -66,14 +66,14 @@ const requireConfigured = (correlationId: string) => {
 };
 
 /** The caller pays this order: its payer, or an active member of the paying organization. */
-const loadPayableOrder = async (uid: string, orderId: string, correlationId: string) =>
+export const loadPayableOrder = async (uid: string, orderId: string, correlationId: string, provider: 'razorpay' | 'upi' = 'razorpay') =>
   db().runTransaction(async tx => {
     const snap = await tx.get(orderRef(orderId));
     const order = snap.data();
     if (!order) throw new DomainError('RESOURCE_NOT_FOUND', 'Order not found', correlationId);
     const isPayer = order.payerUid === uid || (order.organizationId && await isActiveOrgMemberInTx(tx, uid, order.organizationId));
     if (!isPayer) throw new DomainError('PERMISSION_DENIED', 'This order is not yours to pay', correlationId);
-    if (order.provider !== 'razorpay' || !GATEWAY_ORDER_TYPES.has(order.type)) {
+    if (order.provider !== provider || !GATEWAY_ORDER_TYPES.has(order.type)) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'This order is not paid online', correlationId);
     }
     return order;

@@ -31,6 +31,7 @@ import '../../business/presentation/booking_cancellation.dart';
 import '../../hospital/data/hospital_repository.dart';
 import '../../chat/data/chat_repository.dart';
 import '../../settings/data/account_repository.dart' show callableErrorMessage;
+import '../../business/presentation/booking_fee_note.dart';
 
 class DutyDetailsScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> duty;
@@ -680,6 +681,7 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
               ),
             ],
             const SizedBox(height: AppSpacing.lg),
+            const BookingFeeNote(hospital: false),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

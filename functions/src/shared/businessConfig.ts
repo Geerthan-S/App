@@ -31,14 +31,29 @@ export const PaymentPolicySchema = z.object({
    * `razorpay`: the payer pays the platform's own charges (fee + GST) through
    * Razorpay Checkout. The doctor's pay never passes through the platform in this
    * mode: holding it would be payment aggregation, which needs an RBI licence.
+   * `upi`: the payer pays the platform's own charges straight to the platform's
+   * merchant UPI ID; the bank's DKIM-signed credit alert email confirms it
+   * (payments/upi.ts). Like `razorpay`, the doctor's pay never passes through.
    */
-  provider: z.enum(['manual', 'razorpay']),
-  /** Flat platform fee added to each duty booking, in rupees. */
+  provider: z.enum(['manual', 'razorpay', 'upi']),
+  /** Booking fee the hospital is charged per confirmed duty, in rupees. 0 while bookings are free. */
   platformFeeInr: z.number().min(0).max(10000),
+  /** Booking fee the doctor is charged per confirmed duty, in rupees. 0 while bookings are free. */
+  doctorFeeInr: z.number().min(0).max(10000),
+  /** The usual fee, shown struck out next to the fee charged while it is lower (e.g. ~~₹49~~ ₹0). */
+  listFeeInr: z.number().min(0).max(10000),
   /** GST rate applied to the platform's own charges only. */
   gstRatePercent: z.number().min(0).max(28),
   /** Shown to payers when the provider is `manual` (e.g. the platform's UPI ID). */
   manualInstructions: z.string().trim().max(500),
+  /** The platform's merchant UPI ID payers pay to in `upi` mode, e.g. healthforce@icici. */
+  upiId: z.union([z.literal(''), z.string().trim().regex(/^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9]{2,64}$/)]),
+  /** Payee name shown in the UPI app. */
+  upiPayeeName: z.string().trim().max(60),
+  /** DKIM domains whose credit alerts are trusted, e.g. icicibank.com. */
+  bankAlertDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/)).max(5),
+  /** Last 4 digits of the merchant account; an alert must name it, so another account's alert never counts. */
+  bankAccountLast4: z.union([z.literal(''), z.string().regex(/^\d{4}$/)]),
 }).strict();
 export type PaymentPolicy = z.infer<typeof PaymentPolicySchema>;
 
@@ -174,9 +189,15 @@ export const BUSINESS_DEFAULTS = {
   } as AttendancePolicy,
   payment_policy: {
     provider: 'manual',
-    platformFeeInr: 10,
+    platformFeeInr: 0,
+    doctorFeeInr: 0,
+    listFeeInr: 49,
     gstRatePercent: 18,
     manualInstructions: '',
+    upiId: '',
+    upiPayeeName: 'HealthForce',
+    bankAlertDomains: [],
+    bankAccountLast4: '',
   } as PaymentPolicy,
   subscription_policy: {
     plans: [

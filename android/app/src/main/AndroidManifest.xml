@@ -52,4 +52,11 @@
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
+    <!-- Lets the app open UPI apps (Google Pay, PhonePe) for the booking fee on Android 11+. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="upi"/>
+        </intent>
+    </queries>
 </manifest>

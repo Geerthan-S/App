@@ -55,6 +55,14 @@ class BusinessRepository {
   }) =>
       _call('confirmRazorpayPayment', {'orderId': orderId, 'razorpayPaymentId': paymentId, 'razorpaySignature': signature});
 
+  // Direct UPI: the server picks the exact amount and confirms from the bank's alert.
+  static Future<Map<String, dynamic>> startUpiPayment(String orderId) => _call('startUpiPayment', {'orderId': orderId});
+
+  static Future<Map<String, dynamic>>? _fees;
+  /// The usual and current booking fees; fetched once per app run, refetched after an error.
+  static Future<Map<String, dynamic>> bookingFees() =>
+      _fees ??= _call('getBookingFees').catchError((Object e) { _fees = null; throw e; });
+
   // ── Solo practice ─────────────────────────────────────────
   static Future<String?> mySoloPracticeId() async {
     final orgs = (await _call('getMyOrganizations'))['organizations'] as List? ?? const [];

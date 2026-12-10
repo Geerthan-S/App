@@ -12,11 +12,13 @@ import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../data/business_repository.dart';
 import 'razorpay_pay_button.dart';
+import 'upi_pay_button.dart';
 
+/// A hospital's orders, or with no [organizationId] the signed-in doctor's own (booking fees, plans).
 class HospitalPaymentsScreen extends StatelessWidget {
-  final String organizationId;
+  final String? organizationId;
 
-  const HospitalPaymentsScreen({super.key, required this.organizationId});
+  const HospitalPaymentsScreen({super.key, this.organizationId});
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +27,7 @@ class HospitalPaymentsScreen extends StatelessWidget {
       backgroundColor: colors.bg,
       appBar: AppBar(title: const Text('Payments')),
       body: StreamBuilder<List<Map<String, dynamic>>>(
-        stream: BusinessRepository.watchOrgOrders(organizationId),
+        stream: organizationId == null ? BusinessRepository.watchMyOrders() : BusinessRepository.watchOrgOrders(organizationId!),
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) return const LoadingView();
           final orders = snap.data ?? const [];
@@ -33,7 +35,7 @@ class HospitalPaymentsScreen extends StatelessWidget {
             return const EmptyStateView(
               icon: Icons.receipt_long_outlined,
               title: 'No payments yet',
-              description: 'Payments for confirmed duties and last-minute requests appear here.',
+              description: 'Booking fees and other payments appear here.',
             );
           }
           return ListView.separated(
@@ -91,6 +93,9 @@ class OrderCard extends StatelessWidget {
           if (status == 'awaiting_payment' && order['provider'] == 'razorpay') ...[
             const SizedBox(height: AppSpacing.sm),
             RazorpayPayButton(order: order),
+          ] else if (status == 'awaiting_payment' && order['provider'] == 'upi') ...[
+            const SizedBox(height: AppSpacing.sm),
+            UpiPayButton(order: order),
           ] else if (status == 'awaiting_payment') ...[
             const SizedBox(height: AppSpacing.sm),
             Container(
