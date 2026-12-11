@@ -83,7 +83,7 @@ class _AppReleaseGateState extends State<AppReleaseGate> {
     final maintenance = release['maintenance'] as Map<String, dynamic>?;
     if (maintenance?['enabled'] == true) {
       return _GateScreen(
-        icon: Icons.construction_outlined,
+        icon: Icons.construction_rounded,
         title: 'Back shortly',
         message: (maintenance?['message'] as String?)?.trim().isNotEmpty == true
             ? maintenance!['message'] as String
@@ -97,7 +97,7 @@ class _AppReleaseGateState extends State<AppReleaseGate> {
       final url = (release['updateUrls'] as Map<String, dynamic>?)?[_platformKey] as String? ??
           (_platformKey == 'android' ? release['updateUrl'] as String? : null);
       return _GateScreen(
-        icon: Icons.system_update_outlined,
+        icon: Icons.system_update_rounded,
         title: 'Update required',
         message: 'This version ($_installedVersion) is no longer supported. Update to $minimum or later to keep using meDiAC.',
         actionLabel: url == null ? null : 'Update now',

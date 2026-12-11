@@ -191,14 +191,14 @@ class _EditDutySheetState extends State<EditDutySheet> {
             const SizedBox(height: AppSpacing.sm),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.play_circle_outline),
+              leading: const Icon(Icons.play_circle_outline_rounded),
               title: const Text('Starts'),
               subtitle: Text(_start == null ? 'Not set' : fmt.format(_start!)),
               onTap: () => _pick(true),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.stop_circle_outlined),
+              leading: const Icon(Icons.stop_circle_rounded),
               title: const Text('Ends'),
               subtitle: Text(_end == null ? 'Not set' : fmt.format(_end!)),
               onTap: () => _pick(false),

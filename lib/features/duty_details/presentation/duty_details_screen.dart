@@ -368,7 +368,7 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
             const SizedBox(width: 4),
             IconButton(
               tooltip: 'Message hospital',
-              icon: const Icon(Icons.chat_bubble_outline, size: 20),
+              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
               onPressed: _messageHospital,
             ),
           ],
@@ -380,7 +380,7 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
       return Row(
         children: [
           const Icon(
-            Icons.check_circle_outline,
+            Icons.check_circle_outline_rounded,
             color: AppColors.emerald,
             size: 26,
           ),
@@ -493,17 +493,17 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
         actions: [
           if ((duty['organizationId'] as String? ?? '').isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.local_hospital_outlined),
+              icon: const Icon(Icons.local_hospital_rounded),
               tooltip: 'Poster profile',
               onPressed: _openPosterProfile,
             ),
           IconButton(
-            icon: const Icon(Icons.translate_outlined),
+            icon: const Icon(Icons.translate_rounded),
             tooltip: 'Language',
             onPressed: () => LanguageSelectorDialog.show(context),
           ),
           IconButton(
-            icon: const Icon(Icons.flag_outlined),
+            icon: const Icon(Icons.flag_rounded),
             tooltip: 'Report duty',
             onPressed: _reportDuty,
           ),
@@ -607,7 +607,7 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
                   const SizedBox(height: 14),
                   // Shown once the duty carries its facility's map position.
                   if (duty['geo'] is Map) OutlinedButton.icon(
-                    icon: const Icon(Icons.near_me_outlined, size: 16),
+                    icon: const Icon(Icons.near_me_rounded, size: 16),
                     label: Text(loc.translate('openInMaps')),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 40),
@@ -671,7 +671,7 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.lock_outline, size: 14, color: colors.textMuted),
+                Icon(Icons.lock_outline_rounded, size: 14, color: colors.textMuted),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(

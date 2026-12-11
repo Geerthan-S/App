@@ -32,19 +32,19 @@ class ThemeSelectorDialog extends ConsumerWidget {
       mode: ThemeMode.light,
       label: 'Light',
       description: "Always use the app's light appearance",
-      icon: Icons.light_mode_outlined,
+      icon: Icons.light_mode_rounded,
     ),
     _ThemeOption(
       mode: ThemeMode.dark,
       label: 'Dark',
       description: "Always use the app's dark appearance",
-      icon: Icons.dark_mode_outlined,
+      icon: Icons.dark_mode_rounded,
     ),
     _ThemeOption(
       mode: ThemeMode.system,
       label: 'Default',
       description: 'Follow your device appearance setting',
-      icon: Icons.brightness_auto_outlined,
+      icon: Icons.brightness_auto_rounded,
     ),
   ];
 
@@ -73,7 +73,7 @@ class ThemeSelectorDialog extends ConsumerWidget {
               children: [
                 Text('Theme', style: AppTypography.headingSmall(colors.textPrimary)),
                 IconButton(
-                  icon: Icon(Icons.close_outlined, color: colors.textMuted),
+                  icon: Icon(Icons.close_rounded, color: colors.textMuted),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -112,7 +112,7 @@ class ThemeSelectorDialog extends ConsumerWidget {
                         ),
                       ),
                       if (isSelected)
-                        Icon(Icons.check_circle_outlined, color: colors.accent, size: 20),
+                        Icon(Icons.check_circle_rounded, color: colors.accent, size: 20),
                     ],
                   ),
                 ),

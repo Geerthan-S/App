@@ -35,7 +35,7 @@ class HospitalShiftsSection extends StatelessWidget {
           children: [
             Expanded(child: Text('Active Shifts', style: AppTypography.headingSmall(colors.textPrimary))),
             TextButton.icon(
-              icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+              icon: const Icon(Icons.account_balance_wallet_rounded, size: 18),
               label: const Text('Payments'),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => HospitalPaymentsScreen(organizationId: organizationId),
@@ -147,13 +147,13 @@ class _ShiftCard extends StatelessWidget {
                 children: [
                   if (status == 'confirmed')
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.qr_code_2, size: 18),
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 18),
                       label: const Text('Show check-in code'),
                       onPressed: () => AttendanceQrSheet.show(context, assignmentId: assignmentId, checkIn: true),
                     ),
                   if (status == 'in_progress' && !checkedOut)
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.qr_code_2, size: 18),
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 18),
                       label: const Text('Show check-out code'),
                       onPressed: () => AttendanceQrSheet.show(context, assignmentId: assignmentId, checkIn: false),
                     ),

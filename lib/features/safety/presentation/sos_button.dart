@@ -34,7 +34,7 @@ class SosButton extends StatelessWidget {
             final open = snap.data;
             return AppButton(
               label: open == null ? 'SOS' : 'SOS active · open',
-              icon: Icons.sos,
+              icon: Icons.sos_rounded,
               backgroundColor: AppColors.rose,
               onPressed: () => open == null
                   ? SosCountdown.start(context, assignmentId: assignmentId)
@@ -134,7 +134,7 @@ class _SosCountdownState extends State<SosCountdown> {
                 AppButton(label: 'Try again', backgroundColor: AppColors.ink, onPressed: _send),
                 const SizedBox(height: 12),
               ],
-              const AppButton(label: 'Call 112', icon: Icons.call, backgroundColor: AppColors.ink, onPressed: callEmergencyServices),
+              const AppButton(label: 'Call 112', icon: Icons.call_rounded, backgroundColor: AppColors.ink, onPressed: callEmergencyServices),
               const SizedBox(height: 12),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(

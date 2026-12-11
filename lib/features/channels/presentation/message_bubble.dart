@@ -78,7 +78,7 @@ class MessageBubble extends StatelessWidget {
                   else ...[
                     if (message['forwarded'] == true)
                       Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.shortcut, size: 14, color: colors.textMuted),
+                        Icon(Icons.shortcut_rounded, size: 14, color: colors.textMuted),
                         const SizedBox(width: 4),
                         Text('Forwarded', style: AppTypography.bodySmall(colors.textMuted).copyWith(fontStyle: FontStyle.italic)),
                       ]),
@@ -100,7 +100,7 @@ class MessageBubble extends StatelessWidget {
                       if (mine && read != null && !deleted) ...[
                         const SizedBox(width: 4),
                         Icon(
-                          read! ? Icons.done_all : Icons.done,
+                          read! ? Icons.done_all_rounded : Icons.done_rounded,
                           size: 14,
                           semanticLabel: read! ? 'Read' : 'Sent',
                           color: read! ? AppColors.emerald : colors.textMuted,
@@ -179,7 +179,7 @@ class _MediaImageState extends State<_MediaImage> {
     return FutureBuilder(
       future: _bytes,
       builder: (context, snap) {
-        if (snap.hasError) return const Icon(Icons.broken_image_outlined);
+        if (snap.hasError) return const Icon(Icons.broken_image_rounded);
         if (snap.data == null) {
           return const SizedBox(width: 180, height: 120, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
         }
@@ -240,7 +240,7 @@ class _DocumentTileState extends State<_DocumentTile> {
           children: [
             _loading
                 ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.picture_as_pdf_outlined, color: AppColors.rose),
+                : const Icon(Icons.picture_as_pdf_rounded, color: AppColors.rose),
             const SizedBox(width: 8),
             Flexible(
               child: Column(

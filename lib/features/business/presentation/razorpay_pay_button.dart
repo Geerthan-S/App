@@ -87,7 +87,7 @@ class _RazorpayPayButtonState extends State<RazorpayPayButton> {
       child: FilledButton.icon(
         icon: _busy
             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.lock_outline, size: 18),
+            : const Icon(Icons.lock_outline_rounded, size: 18),
         label: Text('Pay ${formatPaise(widget.order['totalPaise'])}'),
         onPressed: _busy ? null : _pay,
       ),

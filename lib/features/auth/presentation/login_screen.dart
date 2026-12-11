@@ -187,7 +187,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Icon(
-                              Icons.error_outline_outlined,
+                              Icons.error_outline_rounded,
                               color: AppColors.rose,
                               size: 18,
                             ),

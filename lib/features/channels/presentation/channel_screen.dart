@@ -134,8 +134,8 @@ class _ChannelScreenState extends State<ChannelScreen> {
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: const Icon(Icons.image_outlined), title: const Text('Image'), onTap: () => Navigator.pop(ctx, 'image')),
-          ListTile(leading: const Icon(Icons.picture_as_pdf_outlined), title: const Text('PDF document (up to 10 MB)'), onTap: () => Navigator.pop(ctx, 'document')),
+          ListTile(leading: const Icon(Icons.image_rounded), title: const Text('Image'), onTap: () => Navigator.pop(ctx, 'image')),
+          ListTile(leading: const Icon(Icons.picture_as_pdf_rounded), title: const Text('PDF document (up to 10 MB)'), onTap: () => Navigator.pop(ctx, 'document')),
         ]),
       ),
     );
@@ -217,15 +217,15 @@ class _ChannelScreenState extends State<ChannelScreen> {
                   ],
                 ),
               ),
-              item('reply', Icons.reply, 'Reply'),
-              item('forward', Icons.shortcut, 'Forward'),
-              if ((m['text'] as String? ?? '').isNotEmpty) item('copy', Icons.copy, 'Copy'),
-              if (canModerate) item('pin', pinned ? Icons.push_pin : Icons.push_pin_outlined, pinned ? 'Unpin' : 'Pin'),
-              if (mine && !_chat.isDirect) item('seen', Icons.done_all, 'Seen by'),
-              if (!mine && !_chat.isDirect) item('direct', Icons.chat_bubble_outline, 'Message privately'),
-              item('deleteMe', Icons.delete_outline, 'Delete for me'),
-              if (canModerate || (mine && inWindow)) item('deleteAll', Icons.delete_forever_outlined, 'Delete for everyone'),
-              if (!mine) item('report', Icons.flag_outlined, 'Report to meDiAC'),
+              item('reply', Icons.reply_rounded, 'Reply'),
+              item('forward', Icons.shortcut_rounded, 'Forward'),
+              if ((m['text'] as String? ?? '').isNotEmpty) item('copy', Icons.copy_rounded, 'Copy'),
+              if (canModerate) item('pin', pinned ? Icons.push_pin_rounded : Icons.push_pin_rounded, pinned ? 'Unpin' : 'Pin'),
+              if (mine && !_chat.isDirect) item('seen', Icons.done_all_rounded, 'Seen by'),
+              if (!mine && !_chat.isDirect) item('direct', Icons.chat_bubble_outline_rounded, 'Message privately'),
+              item('deleteMe', Icons.delete_outline_rounded, 'Delete for me'),
+              if (canModerate || (mine && inWindow)) item('deleteAll', Icons.delete_forever_rounded, 'Delete for everyone'),
+              if (!mine) item('report', Icons.flag_rounded, 'Report to meDiAC'),
             ]),
           ),
         );
@@ -374,7 +374,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
                 if (pinnedIds.isNotEmpty && canRead) PinnedBar(chat: _chat, messageIds: pinnedIds),
                 Expanded(
                   child: !canRead && memberSnap.connectionState != ConnectionState.waiting
-                      ? const EmptyStateView(icon: Icons.lock_outline, title: 'Join to read', description: 'Join this channel from Community to see messages.')
+                      ? const EmptyStateView(icon: Icons.lock_outline_rounded, title: 'Join to read', description: 'Join this channel from Community to see messages.')
                       : StreamBuilder<Map<String, dynamic>?>(
                           stream: _otherMemberStream,
                           builder: (context, otherSnap) => StreamBuilder<List<Map<String, dynamic>>>(
@@ -383,7 +383,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
                               final messages = visibleMessages(snap.data ?? const [], _me).reversed.toList();
                               if (snap.connectionState == ConnectionState.waiting) return const LoadingView();
                               if (messages.isEmpty) {
-                                return const EmptyStateView(icon: Icons.forum_outlined, title: 'No messages yet', description: 'Start the conversation.');
+                                return const EmptyStateView(icon: Icons.forum_rounded, title: 'No messages yet', description: 'Start the conversation.');
                               }
                               return ListView.builder(
                                 reverse: true,
@@ -433,13 +433,13 @@ class _ChannelScreenState extends State<ChannelScreen> {
                       preview: (_replyTo!['text'] as String? ?? '').isNotEmpty ? _replyTo!['text'] as String : 'Attachment',
                     ),
                   ),
-                  IconButton(tooltip: 'Cancel reply', icon: const Icon(Icons.close), onPressed: () => setState(() => _replyTo = null)),
+                  IconButton(tooltip: 'Cancel reply', icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _replyTo = null)),
                 ],
               ),
             Row(
               children: [
                 if (_mediaOn)
-                  IconButton(tooltip: 'Attach', icon: const Icon(Icons.attach_file), onPressed: _sending || _recording ? null : _attach),
+                  IconButton(tooltip: 'Attach', icon: const Icon(Icons.attach_file_rounded), onPressed: _sending || _recording ? null : _attach),
                 Expanded(
                   child: _recording
                       ? Text('Recording… tap the mic to send', style: AppTypography.bodyMedium(AppColors.rose))
@@ -454,12 +454,12 @@ class _ChannelScreenState extends State<ChannelScreen> {
                 if (_mediaOn)
                   IconButton(
                     tooltip: _recording ? 'Send voice note' : 'Record voice note',
-                    icon: Icon(_recording ? Icons.stop_circle_outlined : Icons.mic_none, color: _recording ? AppColors.rose : null),
+                    icon: Icon(_recording ? Icons.stop_circle_rounded : Icons.mic_none_rounded, color: _recording ? AppColors.rose : null),
                     onPressed: _sending ? null : _toggleRecording,
                   ),
                 IconButton(
                   tooltip: 'Send',
-                  icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
+                  icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded),
                   onPressed: _sending || _recording ? null : _sendText,
                 ),
               ],

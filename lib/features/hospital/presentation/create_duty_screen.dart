@@ -209,7 +209,7 @@ class _CreateDutyScreenState extends ConsumerState<CreateDutyScreen> {
             const SizedBox(height: AppSpacing.md),
             AppButton(
               label: 'Confirm & Publish Duty',
-              icon: Icons.send_outlined,
+              icon: Icons.send_rounded,
               onPressed: () {
                 Navigator.pop(ctx);
                 _publishDuty();
@@ -294,7 +294,7 @@ class _CreateDutyScreenState extends ConsumerState<CreateDutyScreen> {
         title: Text(loc.translate('postDuty')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.translate_outlined),
+            icon: const Icon(Icons.translate_rounded),
             onPressed: () => LanguageSelectorDialog.show(context),
           ),
         ],
@@ -590,7 +590,7 @@ class _CreateDutyScreenState extends ConsumerState<CreateDutyScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(
-                          Icons.remove_red_eye_outlined,
+                          Icons.remove_red_eye_rounded,
                           size: 18,
                         ),
                         label: Text(loc.translate('previewDuty')),
@@ -608,7 +608,7 @@ class _CreateDutyScreenState extends ConsumerState<CreateDutyScreen> {
                 AppButton(
                   label: loc.translate('publishDuty'),
                   isLoading: _isPublishing,
-                  icon: Icons.send_outlined,
+                  icon: Icons.send_rounded,
                   onPressed: _publishDuty,
                 ),
                 const SizedBox(height: AppSpacing.lg),

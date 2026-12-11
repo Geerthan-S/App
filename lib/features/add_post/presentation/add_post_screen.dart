@@ -256,7 +256,7 @@ class _AddPostScreenState extends State<AddPostScreen> {
             ? const Center(child: CircularProgressIndicator())
             : _organizations.isEmpty
             ? EmptyStateView(
-                icon: Icons.apartment_outlined,
+                icon: Icons.apartment_rounded,
                 title: 'No organization found',
                 description:
                     _orgError ??
@@ -264,7 +264,7 @@ class _AddPostScreenState extends State<AddPostScreen> {
               )
             : _facilities.isEmpty
             ? const EmptyStateView(
-                icon: Icons.location_city_outlined,
+                icon: Icons.location_city_rounded,
                 title: 'No facility found',
                 description:
                     'Add a facility to your organization before posting duties.',
@@ -361,7 +361,7 @@ class _AddPostScreenState extends State<AddPostScreen> {
                           child: Row(
                             children: [
                               Icon(
-                                Icons.location_on_outlined,
+                                Icons.location_on_rounded,
                                 size: 20,
                                 color: colors.textSecondary,
                               ),
@@ -511,7 +511,7 @@ class _AddPostScreenState extends State<AddPostScreen> {
 
                       AppButton(
                         label: 'Post Duty',
-                        icon: Icons.add_circle_outline_outlined,
+                        icon: Icons.add_circle_outline_rounded,
                         isLoading: _isPosting,
                         onPressed: _submit,
                       ),
@@ -557,7 +557,7 @@ class _TimePickerTile extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  Icons.access_time_outlined,
+                  Icons.access_time_rounded,
                   size: 16,
                   color: colors.accent,
                 ),

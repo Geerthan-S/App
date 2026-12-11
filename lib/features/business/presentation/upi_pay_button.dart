@@ -54,7 +54,7 @@ class _UpiPayButtonState extends State<UpiPayButton> {
           child: FilledButton.icon(
             icon: _busy
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                : const Icon(Icons.account_balance_wallet_rounded, size: 18),
             label: Text('Pay ${formatPaise(amount)} by UPI'),
             onPressed: _busy ? null : _pay,
           ),

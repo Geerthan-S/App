@@ -39,7 +39,7 @@ class ReviewsScreen extends StatelessWidget {
       body: SafeArea(
         child: reviews.isEmpty
             ? const EmptyStateView(
-                icon: Icons.reviews_outlined,
+                icon: Icons.reviews_rounded,
                 title: 'No reviews yet',
                 description: 'Reviews will appear here once submitted.',
               )

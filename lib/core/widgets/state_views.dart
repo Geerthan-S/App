@@ -60,7 +60,7 @@ class ErrorView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const _StateIcon(
-              icon: Icons.error_outline_outlined,
+              icon: Icons.error_outline_rounded,
               color: AppColors.rose,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -96,7 +96,7 @@ class EmptyStateView extends StatelessWidget {
     super.key,
     required this.title,
     required this.description,
-    this.icon = Icons.inbox_outlined,
+    this.icon = Icons.inbox_rounded,
     this.actionLabel,
     this.onAction,
   });

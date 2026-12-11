@@ -210,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 else if (visible.isEmpty)
                   const SliverToBoxAdapter(
                     child: EmptyStateView(
-                      icon: Icons.work_outline_outlined,
+                      icon: Icons.work_outline_rounded,
                       title: 'No duties available',
                       description:
                           'New duty opportunities will appear here when hospitals post them.',
@@ -476,7 +476,7 @@ class _SearchShortcut extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             child: Row(
               children: [
-                Icon(Icons.search_outlined, size: 20, color: colors.textMuted),
+                Icon(Icons.search_rounded, size: 20, color: colors.textMuted),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -505,7 +505,7 @@ class NotificationBell extends StatelessWidget {
       builder: (context, snap) {
         final count = snap.data ?? 0;
         return CircleIconButton(
-          icon: Icons.notifications_none_outlined,
+          icon: Icons.notifications_none_rounded,
           tooltip: 'Notifications',
           onPressed: () => context.push('/notifications'),
           badge: count > 0

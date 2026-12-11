@@ -172,7 +172,7 @@ final appRouter = GoRouter(
             title: 'Duty Not Found',
             message:
                 'This duty may have been filled, removed, or is no longer available.',
-            icon: Icons.event_busy_outlined,
+            icon: Icons.event_busy_rounded,
             actionLabel: 'Back to Marketplace',
             onAction: () => context.go('/marketplace'),
           );
@@ -189,7 +189,7 @@ final appRouter = GoRouter(
             title: 'Post Not Found',
             message:
                 'This post may have been removed by its author or is no longer available.',
-            icon: Icons.article_outlined,
+            icon: Icons.article_rounded,
             actionLabel: 'Back to Home',
             onAction: () => context.go('/home'),
           );
@@ -215,7 +215,7 @@ final appRouter = GoRouter(
           return ContentNotFoundScreen(
             title: 'Conversation Not Found',
             message: 'This conversation may have been removed or is no longer available.',
-            icon: Icons.forum_outlined,
+            icon: Icons.forum_rounded,
             actionLabel: 'Back to Chats',
             onAction: () => context.go('/chats'),
           );

@@ -138,7 +138,7 @@ class _SavedSearchesSheetState extends State<SavedSearchesSheet> {
               Text(_error!, style: AppTypography.bodySmall(AppColors.rose)),
             ],
             const SizedBox(height: AppSpacing.md),
-            AppButton(label: 'Save search', icon: Icons.bookmark_add_outlined, isLoading: _saving, onPressed: _saving ? null : _save),
+            AppButton(label: 'Save search', icon: Icons.bookmark_add_rounded, isLoading: _saving, onPressed: _saving ? null : _save),
             const SizedBox(height: AppSpacing.lg),
             const GroupLabel('Your saved searches'),
             if (searches == null)
@@ -149,7 +149,7 @@ class _SavedSearchesSheetState extends State<SavedSearchesSheet> {
               RowGroup(children: [
                 for (final s in searches)
                   ListRow(
-                    icon: Icons.bookmark_outline,
+                    icon: Icons.bookmark_outline_rounded,
                     title: s['name'] as String? ?? 'Saved search',
                     subtitle: _summary(s),
                     onTap: () => Navigator.pop(context, s['specialtyName'] as String? ?? 'All'),
@@ -160,7 +160,7 @@ class _SavedSearchesSheetState extends State<SavedSearchesSheet> {
                       ),
                       IconButton(
                         tooltip: 'Delete',
-                        icon: Icon(Icons.delete_outline, color: colors.textMuted),
+                        icon: Icon(Icons.delete_outline_rounded, color: colors.textMuted),
                         onPressed: () => _guard(() => SavedSearchRepository.delete(s['searchId'] as String)),
                       ),
                     ]),

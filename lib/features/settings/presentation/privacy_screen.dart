@@ -90,7 +90,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
             const GroupLabel('Your rights'),
             RowGroup(children: [
               ListRow(
-                icon: Icons.download_outlined,
+                icon: Icons.download_rounded,
                 title: 'Download a copy',
                 subtitle: 'Profile, applications, duties, reviews and notifications as JSON',
                 trailing: _exporting
@@ -99,19 +99,19 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                 onTap: _exporting ? null : _export,
               ),
               ListRow(
-                icon: Icons.edit_note_outlined,
+                icon: Icons.edit_note_rounded,
                 title: 'Correct or restrict data',
                 subtitle: 'Ask our team to fix something or limit how it is used',
                 onTap: _request,
               ),
               ListRow(
-                icon: Icons.privacy_tip_outlined,
+                icon: Icons.privacy_tip_rounded,
                 title: 'Privacy policy',
                 subtitle: 'What we collect, why, who sees it and how long we keep it',
                 onTap: () => LegalLinks.open(context, LegalLinks.privacyPolicy),
               ),
               ListRow(
-                icon: Icons.gavel_outlined,
+                icon: Icons.gavel_rounded,
                 title: 'Terms of use',
                 subtitle: 'Including our zero-tolerance rules on abuse',
                 onTap: () => LegalLinks.open(context, LegalLinks.termsOfUse),
@@ -130,7 +130,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
             ),
             AppSecondaryButton(
               label: 'Delete my account',
-              icon: Icons.delete_outline,
+              icon: Icons.delete_outline_rounded,
               foregroundColor: AppColors.rose,
               onPressed: _delete,
             ),

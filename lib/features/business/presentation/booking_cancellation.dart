@@ -138,7 +138,7 @@ class _CancellationCardState extends State<CancellationCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InfoChip(icon: Icons.event_busy_outlined, label: label, color: color),
+          InfoChip(icon: Icons.event_busy_rounded, label: label, color: color),
           const SizedBox(height: AppSpacing.xs),
           Text(
             mine ? 'You asked to cancel this booking' : (byPoster ? 'The hospital asked to cancel this booking' : 'The doctor asked to cancel this booking'),
@@ -253,7 +253,7 @@ class _RequestSheetState extends State<_RequestSheet> {
             for (final entry in cancellationReasons[widget.side]!.entries)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(_reason == entry.key ? Icons.radio_button_checked : Icons.radio_button_off, color: colors.textPrimary),
+                leading: Icon(_reason == entry.key ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: colors.textPrimary),
                 title: Text(entry.value),
                 onTap: () => setState(() => _reason = entry.key),
               ),
@@ -319,7 +319,7 @@ class CancellationDisclosure extends StatelessWidget {
           : Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Row(children: [
-                Icon(Icons.event_busy_outlined, size: 16, color: colors.textMuted),
+                Icon(Icons.event_busy_rounded, size: 16, color: colors.textMuted),
                 const SizedBox(width: 6),
                 Expanded(child: Text(summary, style: AppTypography.bodySmall(colors.textSecondary))),
               ]),

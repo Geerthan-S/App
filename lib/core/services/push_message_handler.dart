@@ -83,7 +83,7 @@ Future<void> showSosAlert(BuildContext context, {required String title, required
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.sos, color: AppColors.rose, size: 40),
+        icon: const Icon(Icons.sos_rounded, color: AppColors.rose, size: 40),
         title: Text(title),
         content: Text(body),
         actions: [

@@ -19,7 +19,7 @@ class HospitalTab extends StatelessWidget {
             : Scaffold(
                 appBar: AppBar(title: Text(title)),
                 body: const EmptyStateView(
-                  icon: Icons.apartment_outlined,
+                  icon: Icons.apartment_rounded,
                   title: 'Register your hospital first',
                   description: 'Set up your hospital from the Dashboard tab.',
                 ),

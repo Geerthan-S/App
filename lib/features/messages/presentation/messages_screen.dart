@@ -84,7 +84,7 @@ class MessagesScreen extends StatelessWidget {
                   header,
                   const Expanded(
                     child: EmptyStateView(
-                      icon: Icons.event_note_outlined,
+                      icon: Icons.event_note_rounded,
                       title: 'No active assignments',
                       description:
                           'When a hospital selects you for a duty, it will appear here.',
@@ -313,7 +313,7 @@ class _AssignmentTileState extends State<_AssignmentTile> {
                 Row(
                   children: [
                     Icon(
-                      Icons.phone_outlined,
+                      Icons.phone_rounded,
                       size: 14,
                       color: colors.textMuted,
                     ),
@@ -331,7 +331,7 @@ class _AssignmentTileState extends State<_AssignmentTile> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                      Icons.location_on_outlined,
+                      Icons.location_on_rounded,
                       size: 14,
                       color: colors.textMuted,
                     ),
@@ -521,7 +521,7 @@ class _AssignmentTileState extends State<_AssignmentTile> {
               _ActionIndent(
                 child: AppButton(
                   label: status == 'confirmed' ? 'Check in (scan QR)' : 'Check out (scan QR)',
-                  icon: Icons.qr_code_scanner,
+                  icon: Icons.qr_code_scanner_rounded,
                   onPressed: () => AttendanceScannerScreen.open(
                     context,
                     checkIn: status == 'confirmed',
@@ -533,7 +533,7 @@ class _AssignmentTileState extends State<_AssignmentTile> {
               _ActionIndent(
                 child: AppSecondaryButton(
                   label: 'View hospital contact',
-                  icon: Icons.call_outlined,
+                  icon: Icons.call_rounded,
                   onPressed: _showContact,
                 ),
               ),

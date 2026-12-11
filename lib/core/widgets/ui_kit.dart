@@ -226,7 +226,7 @@ class ListRow extends StatelessWidget {
             ] else if (onTap != null) ...[
               const SizedBox(width: AppSpacing.sm),
               Icon(
-                Icons.chevron_right_outlined,
+                Icons.chevron_right_rounded,
                 size: 20,
                 color: colors.textMuted,
               ),
@@ -424,7 +424,7 @@ class VerifiedMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       label: 'Verified',
-      child: Icon(Icons.verified, size: size, color: AppColors.emerald),
+      child: Icon(Icons.verified_rounded, size: size, color: AppColors.emerald),
     );
   }
 }
@@ -729,7 +729,7 @@ class SheetHeader extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.sm),
         CircleIconButton(
-          icon: Icons.close_outlined,
+          icon: Icons.close_rounded,
           tooltip: 'Close',
           size: 40,
           background: colors.surfaceElevated,
@@ -756,7 +756,7 @@ class AssuredBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: const [
-          Icon(Icons.shield_outlined, size: 13, color: AppColors.emerald),
+          Icon(Icons.shield_rounded, size: 13, color: AppColors.emerald),
           SizedBox(width: 4),
           Text('Assured', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.emerald)),
         ]),

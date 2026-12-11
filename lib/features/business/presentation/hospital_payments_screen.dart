@@ -33,7 +33,7 @@ class HospitalPaymentsScreen extends StatelessWidget {
           final orders = snap.data ?? const [];
           if (orders.isEmpty) {
             return const EmptyStateView(
-              icon: Icons.receipt_long_outlined,
+              icon: Icons.receipt_long_rounded,
               title: 'No payments yet',
               description: 'Booking fees and other payments appear here.',
             );
@@ -117,7 +117,7 @@ class OrderCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text('Mention reference ${order['orderId']} with your payment.', style: AppTypography.bodySmall(colors.textMuted)),
                   TextButton.icon(
-                    icon: const Icon(Icons.copy, size: 16),
+                    icon: const Icon(Icons.copy_rounded, size: 16),
                     label: const Text('Copy reference'),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: order['orderId'] as String));

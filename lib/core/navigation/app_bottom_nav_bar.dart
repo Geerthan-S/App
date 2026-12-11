@@ -38,18 +38,18 @@ class AppBottomNavBar extends StatelessWidget {
   });
 
   static const List<NavDestination> doctorTabs = [
-    NavDestination(icon: Icons.home_outlined, label: 'Home'),
-    NavDestination(icon: Icons.search_outlined, label: 'Search'),
-    NavDestination(icon: Icons.add_box_outlined, label: 'Post'),
-    NavDestination(icon: Icons.event_note_outlined, label: 'Duties'),
-    NavDestination(icon: Icons.person_outline_outlined, label: 'Profile'),
+    NavDestination(icon: Icons.home_rounded, label: 'Home'),
+    NavDestination(icon: Icons.search_rounded, label: 'Search'),
+    NavDestination(icon: Icons.add_box_rounded, label: 'Post'),
+    NavDestination(icon: Icons.event_note_rounded, label: 'Duties'),
+    NavDestination(icon: Icons.person_rounded, label: 'Profile'),
   ];
 
   static const List<NavDestination> hospitalTabs = [
-    NavDestination(icon: Icons.dashboard_outlined, label: 'Dashboard'),
-    NavDestination(icon: Icons.chat_bubble_outline, label: 'Chats'),
-    NavDestination(icon: Icons.groups_outlined, label: 'Team'),
-    NavDestination(icon: Icons.settings_outlined, label: 'Settings'),
+    NavDestination(icon: Icons.dashboard_rounded, label: 'Dashboard'),
+    NavDestination(icon: Icons.chat_bubble_rounded, label: 'Chats'),
+    NavDestination(icon: Icons.groups_rounded, label: 'Team'),
+    NavDestination(icon: Icons.settings_rounded, label: 'Settings'),
   ];
 
   @override

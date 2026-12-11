@@ -69,7 +69,7 @@ class _HistoryLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            cancelled ? Icons.cancel_outlined : (bad ? Icons.schedule_outlined : Icons.check_circle_outline),
+            cancelled ? Icons.cancel_rounded : (bad ? Icons.schedule_rounded : Icons.check_circle_outline_rounded),
             size: 18,
             color: cancelled ? AppColors.rose : (bad ? AppColors.amber : AppColors.emerald),
           ),
@@ -139,7 +139,7 @@ class _ProfileHistoryScreenState extends State<ProfileHistoryScreen> {
       body: SafeArea(
         child: _entries.isEmpty && !_loading
             ? EmptyStateView(
-                icon: _failed ? Icons.error_outline_outlined : Icons.history_outlined,
+                icon: _failed ? Icons.error_outline_rounded : Icons.history_rounded,
                 title: _failed ? 'History not available' : 'No finished duties yet',
                 description: _failed ? 'Check your connection and try again.' : 'Completed and cancelled duties appear here.',
               )
@@ -173,7 +173,7 @@ class ProfileDecisionBar extends StatelessWidget {
         children: [
           Expanded(
             child: OutlinedButton.icon(
-              icon: const Icon(Icons.call_outlined, size: 18),
+              icon: const Icon(Icons.call_rounded, size: 18),
               label: const Text('Call'),
               onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                 content: Text('Phone numbers are shared once you are both confirmed for the duty.'),
@@ -289,7 +289,7 @@ class DoctorPublicProfileScreen extends StatelessWidget {
             final profile = snap.data;
             if (profile == null) {
               return const EmptyStateView(
-                icon: Icons.error_outline_outlined,
+                icon: Icons.error_outline_rounded,
                 title: 'Profile not available',
                 description: 'This doctor profile could not be loaded.',
               );
@@ -314,7 +314,7 @@ class DoctorPublicProfileScreen extends StatelessWidget {
                         const SizedBox(width: 12),
                         Flexible(child: Text('${profile['fullName']}', style: AppTypography.headingMedium(colors.textPrimary))),
                         const SizedBox(width: 4),
-                        const Icon(Icons.verified_outlined, color: AppColors.emerald, size: 18),
+                        const Icon(Icons.verified_rounded, color: AppColors.emerald, size: 18),
                       ]),
                       const SizedBox(height: 2),
                       Text(

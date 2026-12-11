@@ -74,12 +74,12 @@ class _TeamScreenState extends State<TeamScreen> {
               ListTile(
                 title: Text(OrgRoles.label(r)),
                 subtitle: Text(OrgRoles.descriptions[r]!),
-                trailing: r == current ? const Icon(Icons.check) : null,
+                trailing: r == current ? const Icon(Icons.check_rounded) : null,
                 onTap: r == current ? null : () => Navigator.pop(context, r),
               ),
           if (isOwner || !privilegedTarget)
             ListTile(
-              leading: const Icon(Icons.person_remove_outlined, color: AppColors.rose),
+              leading: const Icon(Icons.person_remove_rounded, color: AppColors.rose),
               title: const Text('Remove from team', style: TextStyle(color: AppColors.rose)),
               onTap: () => Navigator.pop(context, 'remove'),
             )
@@ -157,14 +157,14 @@ class _TeamScreenState extends State<TeamScreen> {
                   Text(OrgRoles.descriptions[team.myRole] ?? '', style: AppTypography.bodySmall(colors.textSecondary)),
                   const SizedBox(height: AppSpacing.lg),
                   if (team.canManage) ...[
-                    AppButton(label: 'Invite a colleague', icon: Icons.person_add_alt_outlined, onPressed: () => _invite(team)),
+                    AppButton(label: 'Invite a colleague', icon: Icons.person_add_alt_rounded, onPressed: () => _invite(team)),
                     const SizedBox(height: AppSpacing.lg),
                   ],
                   GroupLabel('Members (${team.members.length})'),
                   RowGroup(children: [
                     for (final m in team.members)
                       ListRow(
-                        icon: Icons.person_outline,
+                        icon: Icons.person_outline_rounded,
                         title: '${m['displayName'] ?? 'Team member'}${m['isYou'] == true ? ' (you)' : ''}',
                         subtitle: OrgRoles.label(m['role'] as String? ?? 'member'),
                         onTap: team.canManage && m['isYou'] != true ? () => _memberActions(team, m) : null,
@@ -176,12 +176,12 @@ class _TeamScreenState extends State<TeamScreen> {
                     RowGroup(children: [
                       for (final inv in team.invitations)
                         ListRow(
-                          icon: Icons.mail_outline,
+                          icon: Icons.mail_outline_rounded,
                           title: inv['contact'] as String? ?? '',
                           subtitle: '${OrgRoles.label(inv['role'] as String? ?? '')} · ${_expires(inv['expiresAt'] as String?)}',
                           trailing: IconButton(
                             tooltip: 'Revoke',
-                            icon: Icon(Icons.close, color: colors.textMuted),
+                            icon: Icon(Icons.close_rounded, color: colors.textMuted),
                             onPressed: () => _run(
                               () => TeamRepository.revokeInvitation(inv['inviteId'] as String),
                               'Invitation revoked',
@@ -194,7 +194,7 @@ class _TeamScreenState extends State<TeamScreen> {
                     const SizedBox(height: AppSpacing.xl),
                     AppSecondaryButton(
                       label: 'Leave this hospital',
-                      icon: Icons.logout_outlined,
+                      icon: Icons.logout_rounded,
                       foregroundColor: AppColors.rose,
                       onPressed: () => _leave(me),
                     ),

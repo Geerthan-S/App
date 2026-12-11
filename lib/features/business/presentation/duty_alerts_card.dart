@@ -91,13 +91,13 @@ class _DutyAlertsCardState extends State<DutyAlertsCard> {
                 Expanded(
                   child: AppSecondaryButton(
                     label: place == null ? 'Place pin' : 'Move pin',
-                    icon: Icons.location_on_outlined,
+                    icon: Icons.location_on_rounded,
                     onPressed: _busy ? null : () => _pick(place),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
-                  child: AppSecondaryButton(label: 'My location', icon: Icons.my_location, isLoading: _locating, onPressed: _busy || _locating ? null : _useMyLocation),
+                  child: AppSecondaryButton(label: 'My location', icon: Icons.my_location_rounded, isLoading: _locating, onPressed: _busy || _locating ? null : _useMyLocation),
                 ),
               ]),
               if (place != null) ...[

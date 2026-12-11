@@ -45,13 +45,13 @@ class SettingsScreen extends ConsumerWidget {
             RowGroup(
               children: [
                 ListRow(
-                  icon: Icons.contrast_outlined,
+                  icon: Icons.contrast_rounded,
                   title: 'Theme',
                   subtitle: themeModeLabel(themeMode),
                   onTap: () => ThemeSelectorDialog.show(context),
                 ),
                 ListRow(
-                  icon: Icons.translate_outlined,
+                  icon: Icons.translate_rounded,
                   title: 'Language',
                   subtitle: language.translate('languageName'),
                   onTap: () => LanguageSelectorDialog.show(context),
@@ -72,20 +72,20 @@ class SettingsScreen extends ConsumerWidget {
                   children: [
                     if (on('premium_enabled') || on('last_minute_enabled'))
                       ListRow(
-                        icon: Icons.workspace_premium_outlined,
+                        icon: Icons.workspace_premium_rounded,
                         title: 'Premium & standby',
                         subtitle: 'Early access, last-minute duties and plans',
                         onTap: () => context.push('/premium'),
                       ),
                     ListRow(
-                      icon: Icons.receipt_long_outlined,
+                      icon: Icons.receipt_long_rounded,
                       title: 'Payments',
                       subtitle: 'Booking fees and receipts',
                       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HospitalPaymentsScreen())),
                     ),
                     if (on('channels_enabled') || on('ai_assistant_enabled'))
                       ListRow(
-                        icon: Icons.forum_outlined,
+                        icon: Icons.forum_rounded,
                         title: 'Community',
                         subtitle: 'Doctor channels and meDiAC AI',
                         onTap: () => context.push('/channels'),
@@ -105,7 +105,7 @@ class SettingsScreen extends ConsumerWidget {
                       child: RowGroup(
                         children: [
                           ListRow(
-                            icon: Icons.sos,
+                            icon: Icons.sos_rounded,
                             iconColor: AppColors.rose,
                             title: 'Safety',
                             subtitle: 'SOS and emergency contacts',
@@ -122,7 +122,7 @@ class SettingsScreen extends ConsumerWidget {
                 ValueListenableBuilder<PushRegistrationStatus>(
                   valueListenable: PushRegistrationService.status,
                   builder: (context, status, _) => ListRow(
-                    icon: Icons.notifications_none_outlined,
+                    icon: Icons.notifications_none_rounded,
                     title: 'Push notifications',
                     subtitle: switch (status) {
                       PushRegistrationStatus.registered =>
@@ -136,12 +136,12 @@ class SettingsScreen extends ConsumerWidget {
                     },
                     trailing: status == PushRegistrationStatus.registered
                         ? const Icon(
-                            Icons.check_circle_outline,
+                            Icons.check_circle_outline_rounded,
                             color: AppColors.emerald,
                             size: 20,
                           )
                         : Icon(
-                            Icons.refresh_outlined,
+                            Icons.refresh_rounded,
                             color: colors.textMuted,
                             size: 20,
                           ),
@@ -151,7 +151,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
                 ListRow(
-                  icon: Icons.tune_outlined,
+                  icon: Icons.tune_rounded,
                   title: 'Notification preferences',
                   subtitle: 'Mute categories and set quiet hours',
                   onTap: () => context.push('/notification-preferences'),
@@ -164,13 +164,13 @@ class SettingsScreen extends ConsumerWidget {
             RowGroup(
               children: [
                 ListRow(
-                  icon: Icons.verified_user_outlined,
+                  icon: Icons.verified_user_rounded,
                   title: 'Council verification',
                   subtitle: 'Registration documents and review status',
                   onTap: () => context.push('/verification'),
                 ),
                 ListRow(
-                  icon: Icons.devices_outlined,
+                  icon: Icons.devices_rounded,
                   title: 'Devices',
                   subtitle: 'Where you are signed in; sign out everywhere',
                   onTap: () => context.push('/devices'),
@@ -178,7 +178,7 @@ class SettingsScreen extends ConsumerWidget {
                 // Reflects the App Check provider activated in main.dart.
                 // Server-side enforcement is configured separately.
                 const ListRow(
-                  icon: Icons.shield_outlined,
+                  icon: Icons.shield_rounded,
                   title: 'App integrity',
                   subtitle: kDebugMode
                       ? 'App Check debug provider (development build)'
@@ -192,13 +192,13 @@ class SettingsScreen extends ConsumerWidget {
             RowGroup(
               children: [
                 ListRow(
-                  icon: Icons.mail_outline,
+                  icon: Icons.mail_outline_rounded,
                   title: 'Hospital invitations',
                   subtitle: 'Join a hospital team you were invited to',
                   onTap: () => context.push('/invitations'),
                 ),
                 ListRow(
-                  icon: Icons.privacy_tip_outlined,
+                  icon: Icons.privacy_tip_rounded,
                   title: 'Your data',
                   subtitle: 'Download, correct or delete your data',
                   onTap: () => context.push('/privacy'),
@@ -211,7 +211,7 @@ class SettingsScreen extends ConsumerWidget {
             const RowGroup(
               children: [
                 ListRow(
-                  icon: Icons.description_outlined,
+                  icon: Icons.description_rounded,
                   title: 'Terms of Use & Integrity Charter',
                   subtitle: 'Version v1.0_2026',
                 ),
@@ -221,7 +221,7 @@ class SettingsScreen extends ConsumerWidget {
 
             AppSecondaryButton(
               label: 'Sign out',
-              icon: Icons.logout_outlined,
+              icon: Icons.logout_rounded,
               foregroundColor: AppColors.rose,
               onPressed: () async {
                 await AuthRepository().signOut();

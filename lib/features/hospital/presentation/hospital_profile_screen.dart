@@ -302,7 +302,7 @@ class _SoloPracticeCard extends StatelessWidget {
         Text('Approved on your verified doctor registration. Doctors see that you posted as an individual doctor.',
             style: AppTypography.bodyMedium(colors.textSecondary).copyWith(fontSize: 14)),
         const SizedBox(height: AppSpacing.sm),
-        AppButton(label: 'Go to dashboard', icon: Icons.dashboard_outlined, onPressed: () => context.canPop() ? context.pop() : context.go('/hospital-dashboard')),
+        AppButton(label: 'Go to dashboard', icon: Icons.dashboard_rounded, onPressed: () => context.canPop() ? context.pop() : context.go('/hospital-dashboard')),
       ]),
     );
   }
@@ -324,7 +324,7 @@ class TestingModeBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.science_outlined, size: 18, color: AppColors.amber),
+        const Icon(Icons.science_rounded, size: 18, color: AppColors.amber),
         const SizedBox(width: 8),
         Expanded(child: Text(message, style: AppTypography.bodySmall(context.appColors.textPrimary))),
       ]),
@@ -480,7 +480,7 @@ class _Steps extends StatelessWidget {
               _StatusExplainer(status: status, reason: caseData?['decisionReason'] as String?),
               if (status == 'approved') ...[
                 const SizedBox(height: AppSpacing.sm),
-                AppButton(label: 'Go to dashboard', icon: Icons.dashboard_outlined, onPressed: () => context.canPop() ? context.pop() : context.go('/hospital-dashboard')),
+                AppButton(label: 'Go to dashboard', icon: Icons.dashboard_rounded, onPressed: () => context.canPop() ? context.pop() : context.go('/hospital-dashboard')),
               ],
             ]),
           ),
@@ -488,7 +488,7 @@ class _Steps extends StatelessWidget {
           const GroupLabel('Steps'),
           RowGroup(children: [
             const ListRow(
-              icon: Icons.check_circle,
+              icon: Icons.check_circle_rounded,
               iconColor: AppColors.emerald,
               title: '1. Hospital details',
               subtitle: 'Saved',
@@ -501,7 +501,7 @@ class _Steps extends StatelessWidget {
               onUpload: onUpload,
             ),
             ListRow(
-              icon: status == 'draft' || status == 'needs_information' ? Icons.send_outlined : Icons.check_circle,
+              icon: status == 'draft' || status == 'needs_information' ? Icons.send_rounded : Icons.check_circle_rounded,
               iconColor: status == 'draft' || status == 'needs_information' ? null : AppColors.emerald,
               title: '3. Submit for review',
               subtitle: switch (status) {
@@ -538,7 +538,7 @@ class _Steps extends StatelessWidget {
               return RowGroup(children: [
                 for (final doc in snapshot.data!.docs)
                   ListRow(
-                    icon: Icons.location_city_outlined,
+                    icon: Icons.location_city_rounded,
                     title: doc.data()['name'] as String? ?? 'Facility',
                     subtitle: doc.data()['pinned'] == true
                         ? '${doc.data()['address'] ?? ''}, ${doc.data()['city'] ?? ''}'
@@ -616,7 +616,7 @@ class _EvidenceRow extends StatelessWidget {
       builder: (context, snap) {
         final count = snap.data ?? 0;
         return ListRow(
-          icon: count > 0 ? Icons.check_circle : Icons.upload_file_outlined,
+          icon: count > 0 ? Icons.check_circle_rounded : Icons.upload_file_rounded,
           iconColor: count > 0 ? AppColors.emerald : null,
           title: required ? '2. Establishment licence' : '2. Establishment licence (optional while testing)',
           subtitle: count > 0 ? '$count file${count == 1 ? '' : 's'} uploaded' : 'PDF or photo of your registration certificate',

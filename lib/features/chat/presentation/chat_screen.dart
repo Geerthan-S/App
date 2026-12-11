@@ -153,7 +153,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   final messages = snap.data!;
                   if (messages.isEmpty) {
                     return const EmptyStateView(
-                      icon: Icons.chat_bubble_outline,
+                      icon: Icons.chat_bubble_outline_rounded,
                       title: 'Say hello',
                       description: 'Messages stay between you and the other side of this duty.',
                     );
@@ -351,7 +351,7 @@ class _Bubble extends StatelessWidget {
     context: context,
     useSafeArea: true,
     builder: (ctx) => ListTile(
-      leading: const Icon(Icons.flag_outlined, color: AppColors.rose),
+      leading: const Icon(Icons.flag_rounded, color: AppColors.rose),
       title: const Text('Report message'),
       onTap: () {
         Navigator.pop(ctx);

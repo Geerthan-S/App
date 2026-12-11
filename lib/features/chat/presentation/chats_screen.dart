@@ -37,7 +37,7 @@ class ChatsScreen extends StatelessWidget {
             final threads = snap.data!;
             if (threads.isEmpty) {
               return EmptyStateView(
-                icon: Icons.chat_bubble_outline,
+                icon: Icons.chat_bubble_outline_rounded,
                 title: 'No chats yet',
                 description: _side == ChatSide.doctor
                     ? 'A chat opens when you and a hospital agree on a duty, and closes a day after the shift.'
@@ -164,7 +164,7 @@ class ChatButton extends StatelessWidget {
       builder: (context, snap) {
         final count = snap.data ?? 0;
         return CircleIconButton(
-          icon: Icons.chat_bubble_outline,
+          icon: Icons.chat_bubble_outline_rounded,
           tooltip: 'Chats',
           onPressed: () => context.push('/chats', extra: {
             if (organizationId != null) 'organizationId': organizationId!,

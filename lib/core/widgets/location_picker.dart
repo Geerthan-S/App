@@ -90,7 +90,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 const IgnorePointer(
                   child: Padding(
                     padding: EdgeInsets.only(bottom: 40),
-                    child: Icon(Icons.location_on, size: 44, color: AppColors.rose),
+                    child: Icon(Icons.location_on_rounded, size: 44, color: AppColors.rose),
                   ),
                 ),
               ],
@@ -107,7 +107,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   const SizedBox(height: AppSpacing.sm),
                   AppSecondaryButton(
                     label: 'Use my location',
-                    icon: Icons.my_location,
+                    icon: Icons.my_location_rounded,
                     isLoading: _locating,
                     onPressed: _locating ? null : _useMyLocation,
                   ),
@@ -142,7 +142,7 @@ class PinButton extends StatelessWidget {
       children: [
         AppSecondaryButton(
           label: pin == null ? 'Place the pin on the map' : 'Pin placed · change',
-          icon: pin == null ? Icons.add_location_alt_outlined : Icons.location_on,
+          icon: pin == null ? Icons.add_location_alt_rounded : Icons.location_on_rounded,
           onPressed: () async {
             final centre = coordinatesOfCity(city());
             final picked = await LocationPickerScreen.open(

@@ -118,28 +118,28 @@ class _SosActiveScreenState extends State<SosActiveScreen> {
               ),
               if (isOpen) ...[
                 const SizedBox(height: AppSpacing.lg),
-                const AppButton(label: 'Call 112', icon: Icons.call, backgroundColor: AppColors.rose, onPressed: callEmergencyServices),
+                const AppButton(label: 'Call 112', icon: Icons.call_rounded, backgroundColor: AppColors.rose, onPressed: callEmergencyServices),
                 const SizedBox(height: AppSpacing.sm),
                 StreamBuilder<List<EmergencyContact>>(
                   stream: SosRepository.watchContacts(),
                   builder: (context, contactSnap) {
                     final contacts = contactSnap.data ?? const [];
                     if (contacts.isEmpty) return const SizedBox.shrink();
-                    return AppSecondaryButton(label: 'Text my emergency contacts', icon: Icons.sms_outlined, onPressed: () => _textContacts(contacts));
+                    return AppSecondaryButton(label: 'Text my emergency contacts', icon: Icons.sms_rounded, onPressed: () => _textContacts(contacts));
                   },
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                AppSecondaryButton(label: 'I\'m safe', icon: Icons.check, isLoading: _ending, onPressed: _ending ? null : _safe),
+                AppSecondaryButton(label: 'I\'m safe', icon: Icons.check_rounded, isLoading: _ending, onPressed: _ending ? null : _safe),
               ],
               const SizedBox(height: AppSpacing.lg),
               RowGroup(children: [
                 ListRow(
-                  icon: Icons.local_hospital_outlined,
+                  icon: Icons.local_hospital_rounded,
                   title: incident['organizationId'] == null ? 'No shift in progress' : 'Hospital alerted',
                   subtitle: incident['facilityName'] as String?,
                 ),
                 ListRow(
-                  icon: Icons.sms_outlined,
+                  icon: Icons.sms_rounded,
                   title: sms.isEmpty ? 'No emergency contacts saved' : '$texted of ${sms.length} contacts texted automatically',
                   subtitle: sms.isNotEmpty && texted < sms.length ? 'Automatic text messages are not available yet. Use the button above to text them yourself.' : null,
                 ),

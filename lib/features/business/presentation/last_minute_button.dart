@@ -167,7 +167,7 @@ class _LastMinuteButtonState extends State<LastMinuteButton> {
         TextButton.icon(
           icon: _busy
               ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.bolt_outlined, size: 18),
+              : const Icon(Icons.bolt_rounded, size: 18),
           label: const Text('Need a doctor fast?'),
           onPressed: _busy ? null : _request,
         ),
@@ -239,7 +239,7 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
             for (final reason in widget.reasons)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(_reason == reason ? Icons.radio_button_checked : Icons.radio_button_off, color: colors.textPrimary),
+                leading: Icon(_reason == reason ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: colors.textPrimary),
                 title: Text(reason['label'] as String? ?? ''),
                 onTap: () => setState(() => _reason = reason),
               ),

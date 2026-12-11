@@ -98,14 +98,14 @@ class AppSearchField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hintText,
         prefixIcon: Icon(
-          Icons.search_outlined,
+          Icons.search_rounded,
           color: colors.textMuted,
           size: 20,
         ),
         suffixIcon: showClear
             ? IconButton(
                 icon: Icon(
-                  Icons.close_outlined,
+                  Icons.close_rounded,
                   color: colors.textMuted,
                   size: 18,
                 ),

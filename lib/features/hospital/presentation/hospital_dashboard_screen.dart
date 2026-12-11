@@ -139,7 +139,7 @@ class _HospitalDashboardScreenState
                       ),
                       IconButton(
                         icon: Icon(
-                          Icons.close_outlined,
+                          Icons.close_rounded,
                           color: colors.textMuted,
                         ),
                         onPressed: () => Navigator.pop(ctx),
@@ -202,7 +202,7 @@ class _HospitalDashboardScreenState
                                           const SizedBox(width: 4),
                                           if (app['isVerified'] == true)
                                             const Icon(
-                                              Icons.verified_outlined,
+                                              Icons.verified_rounded,
                                               color: AppColors.emerald,
                                               size: 14,
                                             ),
@@ -234,7 +234,7 @@ class _HospitalDashboardScreenState
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 TextButton.icon(
-                                  icon: const Icon(Icons.person_outline, size: 16),
+                                  icon: const Icon(Icons.person_outline_rounded, size: 16),
                                   label: const Text('Profile'),
                                   onPressed: () async {
                                     final accepted = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -338,7 +338,7 @@ class _HospitalDashboardScreenState
       return Scaffold(
         appBar: AppBar(title: Text(loc.translate('hospitalOperations'))),
         body: EmptyStateView(
-          icon: Icons.apartment_outlined,
+          icon: Icons.apartment_rounded,
           title: 'Register your hospital',
           description:
               'Add your hospital and submit it for verification. Once approved you can post duties and hire doctors. '
@@ -389,7 +389,7 @@ class _HospitalDashboardScreenState
                         ),
                         const Spacer(),
                         CircleIconButton(
-                          icon: Icons.translate_outlined,
+                          icon: Icons.translate_rounded,
                           tooltip: 'Language',
                           onPressed: () => LanguageSelectorDialog.show(context),
                         ),
@@ -471,7 +471,7 @@ class _HospitalDashboardScreenState
                 ),
               AppButton(
                 label: loc.translate('postDuty'),
-                icon: Icons.add_circle_outline_outlined,
+                icon: Icons.add_circle_outline_rounded,
                 onPressed: () => context.push('/create-duty'),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -524,7 +524,7 @@ class _HospitalDashboardScreenState
                                   IconButton(
                                     tooltip: 'Edit duty',
                                     visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.edit_outlined, size: 18),
+                                    icon: const Icon(Icons.edit_rounded, size: 18),
                                     onPressed: () async {
                                       final message = await EditDutySheet.show(context, duty);
                                       if (message != null && context.mounted) {
@@ -559,7 +559,7 @@ class _HospitalDashboardScreenState
                                 }),
                                 OutlinedButton.icon(
                                   icon: const Icon(
-                                    Icons.people_outline_outlined,
+                                    Icons.people_outline_rounded,
                                     size: 16,
                                   ),
                                   label: Text(
@@ -633,7 +633,7 @@ class _HospitalDashboardScreenState
                                 alpha: 0.1,
                               ),
                               child: const Icon(
-                                Icons.check_circle_outlined,
+                                Icons.check_circle_rounded,
                                 color: AppColors.emerald,
                               ),
                             ),
@@ -726,7 +726,7 @@ class _VerificationCallout extends StatelessWidget {
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Icon(Icons.verified_user_outlined, color: AppColors.amber, size: 20),
+              const Icon(Icons.verified_user_rounded, color: AppColors.amber, size: 20),
               const SizedBox(width: 8),
               Expanded(child: Text(title, style: AppTypography.headingSmall(colors.textPrimary))),
             ]),

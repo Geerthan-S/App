@@ -65,7 +65,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
             final invites = snap.data!;
             if (invites.isEmpty) {
               return const EmptyStateView(
-                icon: Icons.mail_outline,
+                icon: Icons.mail_outline_rounded,
                 title: 'No invitations',
                 description: 'When a hospital invites your number or email to its team, it shows up here.',
               );
@@ -76,7 +76,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
                 RowGroup(children: [
                   for (final inv in invites)
                     ListRow(
-                      icon: Icons.apartment_outlined,
+                      icon: Icons.apartment_rounded,
                       title: inv['organizationName'] as String? ?? 'Hospital',
                       subtitle: '${OrgRoles.label(inv['role'] as String? ?? '')} · '
                           'expires ${_date(inv['expiresAt'] as String?)}',
@@ -85,12 +85,12 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
                           : Row(mainAxisSize: MainAxisSize.min, children: [
                               IconButton(
                                 tooltip: 'Decline',
-                                icon: const Icon(Icons.close, color: AppColors.rose),
+                                icon: const Icon(Icons.close_rounded, color: AppColors.rose),
                                 onPressed: _busy == null ? () => _respond(inv, false) : null,
                               ),
                               IconButton(
                                 tooltip: 'Accept',
-                                icon: const Icon(Icons.check, color: AppColors.emerald),
+                                icon: const Icon(Icons.check_rounded, color: AppColors.emerald),
                                 onPressed: _busy == null ? () => _respond(inv, true) : null,
                               ),
                             ]),

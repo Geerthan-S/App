@@ -44,7 +44,7 @@ class LanguageSelectorDialog extends ConsumerWidget {
                 style: AppTypography.headingSmall(colors.textPrimary),
               ),
               IconButton(
-                icon: Icon(Icons.close_outlined, color: colors.textMuted),
+                icon: Icon(Icons.close_rounded, color: colors.textMuted),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -84,7 +84,7 @@ class LanguageSelectorDialog extends ConsumerWidget {
                       ),
                     ),
                     if (isSelected)
-                      Icon(Icons.check_circle_outlined, color: colors.accent, size: 20),
+                      Icon(Icons.check_circle_rounded, color: colors.accent, size: 20),
                   ],
                 ),
               ),

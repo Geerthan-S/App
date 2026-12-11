@@ -191,7 +191,7 @@ class _StatusCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(premium ? Icons.workspace_premium : Icons.workspace_premium_outlined, color: premium ? AppColors.amber : colors.textMuted),
+            Icon(premium ? Icons.workspace_premium_rounded : Icons.workspace_premium_rounded, color: premium ? AppColors.amber : colors.textMuted),
             const SizedBox(width: AppSpacing.xs),
             Text(premium ? 'Premium until ${_date(premiumUntil)}' : 'Free plan', style: AppTypography.headingSmall(colors.textPrimary)),
           ]),
@@ -229,7 +229,7 @@ class _EarlyAccessList extends StatelessWidget {
         return RowGroup(children: [
           for (final d in duties)
             ListRow(
-              icon: Icons.bolt_outlined,
+              icon: Icons.bolt_rounded,
               iconColor: AppColors.amber,
               title: '${d['specialtyName']} · ${d['facilityName']}',
               subtitle: '${d['city'] ?? ''} · ${formatInr((d['paymentTerms'] as Map?)?['amount'])} · opens to all ${_opens(d['earlyAccessEndsAt'])}',

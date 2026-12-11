@@ -82,14 +82,14 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
             ? const Center(child: CircularProgressIndicator())
             : widget.organizationId == null
             ? const EmptyStateView(
-                icon: Icons.local_hospital_outlined,
+                icon: Icons.local_hospital_rounded,
                 title: 'No hospital selected',
                 description:
                     'Tap a hospital from your duty assignments to view their profile.',
               )
             : _org == null
             ? const EmptyStateView(
-                icon: Icons.error_outline_outlined,
+                icon: Icons.error_outline_rounded,
                 title: 'Organization not found',
                 description: 'This hospital profile could not be loaded.',
               )
@@ -130,7 +130,7 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
                         ),
                       ),
                       child: Icon(
-                        Icons.local_hospital_outlined,
+                        Icons.local_hospital_rounded,
                         color: colors.textPrimary,
                         size: 26,
                       ),
@@ -155,7 +155,7 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
                               if (isVerified) ...[
                                 const SizedBox(width: 4),
                                 const Icon(
-                                  Icons.verified_outlined,
+                                  Icons.verified_rounded,
                                   color: AppColors.emerald,
                                   size: 18,
                                 ),
@@ -220,13 +220,13 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
               children: [
                 _infoRow(
                   colors,
-                  Icons.location_on_outlined,
+                  Icons.location_on_rounded,
                   org['address'] as String? ?? '—',
                 ),
                 const Divider(),
                 _infoRow(
                   colors,
-                  Icons.location_city_outlined,
+                  Icons.location_city_rounded,
                   org['city'] as String? ?? '—',
                 ),
               ],
@@ -288,7 +288,7 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
                 )),
           ] else ...[
             OutlinedButton.icon(
-              icon: const Icon(Icons.reviews_outlined, size: 18),
+              icon: const Icon(Icons.reviews_rounded, size: 18),
               label: const Text('No reviews yet'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: colors.accent,
@@ -302,7 +302,7 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              icon: const Icon(Icons.arrow_back_outlined, size: 18),
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
               label: const Text('Back to Profile'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: colors.accent,

@@ -102,14 +102,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 ),
               Expanded(
                 child: notReady
-                    ? const EmptyStateView(icon: Icons.auto_awesome_outlined, title: 'Coming soon', description: 'The AI assistant is not switched on yet.')
+                    ? const EmptyStateView(icon: Icons.auto_awesome_rounded, title: 'Coming soon', description: 'The AI assistant is not switched on yet.')
                     : StreamBuilder<List<Map<String, dynamic>>>(
                         stream: ChannelRepository.watchAiThread(),
                         builder: (context, snap) {
                           final messages = (snap.data ?? const []).reversed.toList();
                           if (messages.isEmpty) {
                             return const EmptyStateView(
-                              icon: Icons.auto_awesome_outlined,
+                              icon: Icons.auto_awesome_rounded,
                               title: 'Ask a clinical question',
                               description: 'Describe the case. You can attach a de-identified photo, such as a skin lesion or an X-ray.',
                             );
@@ -167,11 +167,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                 title: const Text('The patient consented, and the photo shows no face, name or ID'),
                               ),
                             ),
-                            IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _image = null)),
+                            IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => _image = null)),
                           ]),
                         ],
                         Row(children: [
-                          IconButton(tooltip: 'Attach photo', icon: const Icon(Icons.photo_camera_outlined), onPressed: _asking ? null : _pick),
+                          IconButton(tooltip: 'Attach photo', icon: const Icon(Icons.photo_camera_rounded), onPressed: _asking ? null : _pick),
                           Expanded(
                             child: TextField(
                               controller: _question,
@@ -182,7 +182,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                             ),
                           ),
                           IconButton(
-                            icon: _asking ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
+                            icon: _asking ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded),
                             onPressed: _asking ? null : _ask,
                           ),
                         ]),

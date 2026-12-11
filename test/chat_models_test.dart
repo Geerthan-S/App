@@ -68,7 +68,7 @@ void main() {
     expect(find.text('Forwarded'), findsOneWidget);
     expect(find.text('Start fluids?'), findsOneWidget);
     expect(find.text('👍 2'), findsOneWidget);
-    expect(find.byIcon(Icons.done_all), findsOneWidget);
+    expect(find.byIcon(Icons.done_all_rounded), findsOneWidget);
 
     await show({'type': 'text', 'text': 'Secret', 'deleted': true, 'reactions': {'👍': ['a']}}, read: false);
     expect(find.text('Message removed'), findsOneWidget);

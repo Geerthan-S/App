@@ -175,7 +175,7 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Icon(
-                            Icons.info_outline,
+                            Icons.info_outline_rounded,
                             color: AppColors.amber,
                             size: 20,
                           ),
@@ -219,7 +219,7 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
                       dropdownColor: colors.surface,
                       borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                       icon: Icon(
-                        Icons.expand_more_outlined,
+                        Icons.expand_more_rounded,
                         color: colors.textMuted,
                       ),
                       style: AppTypography.bodyLarge(
@@ -366,12 +366,12 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
         title: Text(loc.translate('profile')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.translate_outlined),
+            icon: const Icon(Icons.translate_rounded),
             tooltip: 'Language',
             onPressed: () => LanguageSelectorDialog.show(context),
           ),
           IconButton(
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.settings_rounded),
             tooltip: 'Settings',
             onPressed: () => context.push('/settings'),
           ),
@@ -468,7 +468,7 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
               const SizedBox(height: AppSpacing.md),
               AppSecondaryButton(
                 label: 'Edit profile',
-                icon: Icons.edit_outlined,
+                icon: Icons.edit_rounded,
                 onPressed: _showEditProfileSheet,
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -478,8 +478,8 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
                 children: [
                   ListRow(
                     icon: _isVerified
-                        ? Icons.verified_user_outlined
-                        : Icons.gpp_maybe_outlined,
+                        ? Icons.verified_user_rounded
+                        : Icons.gpp_maybe_rounded,
                     iconColor: statusColor,
                     title: 'Council verification',
                     subtitle: _isVerified
@@ -651,13 +651,13 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
                     onTap: () => _openDoctorReviews(context),
                   ),
                   ListRow(
-                    icon: Icons.chat_bubble_outline,
+                    icon: Icons.chat_bubble_outline_rounded,
                     title: 'Chats',
                     subtitle: 'Messages with hospitals',
                     onTap: () => context.push('/chats'),
                   ),
                   ListRow(
-                    icon: Icons.local_hospital_outlined,
+                    icon: Icons.local_hospital_rounded,
                     title: 'Hospital workspace',
                     subtitle: 'Register or manage a hospital you work for',
                     onTap: () => context.push('/hospital-dashboard'),
@@ -671,12 +671,12 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
               RowGroup(
                 children: [
                   ListRow(
-                    icon: Icons.settings_outlined,
+                    icon: Icons.settings_rounded,
                     title: 'Settings',
                     onTap: () => context.push('/settings'),
                   ),
                   ListRow(
-                    icon: Icons.logout_outlined,
+                    icon: Icons.logout_rounded,
                     title: 'Log out',
                     color: AppColors.rose,
                     trailing: const SizedBox.shrink(),

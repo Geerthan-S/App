@@ -45,7 +45,7 @@ class ChatAvatar extends StatelessWidget {
         : CircleAvatar(
             radius: 20,
             backgroundColor: context.appColors.surfaceElevated,
-            child: Icon(chat.isPrivate ? Icons.lock_outline : Icons.tag, size: 20, color: context.appColors.textSecondary),
+            child: Icon(chat.isPrivate ? Icons.lock_outline_rounded : Icons.tag_rounded, size: 20, color: context.appColors.textSecondary),
           );
     if (chat.photoPath == null) return fallback;
     return FutureBuilder(
@@ -152,7 +152,7 @@ class _SearchMessagesSheetState extends State<SearchMessagesSheet> {
             controller: _query,
             autofocus: true,
             textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Words in the message'),
+            decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Words in the message'),
             onSubmitted: (q) {
               if (q.trim().length >= 2) setState(() { _results = ChannelRepository.search(widget.chat, q.trim()); });
             },
@@ -280,7 +280,7 @@ class _MembersSheetState extends State<MembersSheet> {
         children: [
           SheetHeader(title: 'Members', onClose: () => Navigator.pop(context)),
           if (_canModerate)
-            AppSecondaryButton(label: 'Add a doctor you chat with', icon: Icons.person_add_alt, onPressed: _add),
+            AppSecondaryButton(label: 'Add a doctor you chat with', icon: Icons.person_add_alt_rounded, onPressed: _add),
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _members,
@@ -423,7 +423,7 @@ class _EditChannelSheetState extends State<EditChannelSheet> {
           TextField(controller: _description, maxLength: 300, decoration: const InputDecoration(labelText: 'What is it about?')),
           TextField(controller: _tags, decoration: const InputDecoration(labelText: 'Tags, comma separated')),
           const SizedBox(height: AppSpacing.sm),
-          AppSecondaryButton(label: _photo == null ? 'Choose a photo' : 'Photo chosen · change', icon: Icons.image_outlined, onPressed: _pickPhoto),
+          AppSecondaryButton(label: _photo == null ? 'Choose a photo' : 'Photo chosen · change', icon: Icons.image_rounded, onPressed: _pickPhoto),
           const SizedBox(height: AppSpacing.md),
           AppButton(label: 'Save', isLoading: _busy, onPressed: _busy ? null : _save),
         ],
@@ -458,7 +458,7 @@ class PinnedBar extends StatelessWidget {
                 if (m == null || m['deleted'] == true) return const SizedBox.shrink();
                 final text = m['text'] as String? ?? '';
                 return Row(children: [
-                  Icon(Icons.push_pin, size: 14, color: colors.textMuted),
+                  Icon(Icons.push_pin_rounded, size: 14, color: colors.textMuted),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text('${m['senderName']}: ${text.isEmpty ? 'Attachment' : text}',

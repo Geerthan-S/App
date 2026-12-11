@@ -287,8 +287,8 @@ class _SearchScreenState extends State<SearchScreen> {
                   ? SingleChildScrollView(
                       child: EmptyStateView(
                         icon: isSearching
-                            ? Icons.search_off_outlined
-                            : Icons.inbox_outlined,
+                            ? Icons.search_off_rounded
+                            : Icons.inbox_rounded,
                         title: isSearching
                             ? 'No results found'
                             : 'No duties available',

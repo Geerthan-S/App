@@ -43,12 +43,12 @@ class _DutyMarketplaceScreenState extends ConsumerState<DutyMarketplaceScreen> {
         title: Text(loc.translate('marketplace')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.translate_outlined),
+            icon: const Icon(Icons.translate_rounded),
             tooltip: 'Change Language',
             onPressed: () => LanguageSelectorDialog.show(context),
           ),
           IconButton(
-            icon: const Icon(Icons.bookmark_border_outlined),
+            icon: const Icon(Icons.bookmark_border_rounded),
             tooltip: 'Saved searches',
             onPressed: () async {
               final apply = await SavedSearchesSheet.show(
@@ -62,7 +62,7 @@ class _DutyMarketplaceScreenState extends ConsumerState<DutyMarketplaceScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.notifications_none_outlined),
+            icon: const Icon(Icons.notifications_none_rounded),
             onPressed: () => context.push('/notifications'),
           ),
         ],
@@ -126,7 +126,7 @@ class _DutyMarketplaceScreenState extends ConsumerState<DutyMarketplaceScreen> {
                   }
                   if (snap.hasError) {
                     return const EmptyStateView(
-                      icon: Icons.cloud_off_outlined,
+                      icon: Icons.cloud_off_rounded,
                       title: 'Could not load duties',
                       description: 'Check your connection and try again.',
                     );
@@ -145,7 +145,7 @@ class _DutyMarketplaceScreenState extends ConsumerState<DutyMarketplaceScreen> {
                   }
                   if (duties.isEmpty) {
                     return const EmptyStateView(
-                      icon: Icons.search_off_outlined,
+                      icon: Icons.search_off_rounded,
                       title: 'No duties found',
                       description:
                           'Try a different specialty or check back later.',

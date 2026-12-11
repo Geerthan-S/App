@@ -97,7 +97,7 @@ class ReportReviewButton extends StatelessWidget {
       alignment: Alignment.centerRight,
       child: TextButton.icon(
         style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-        icon: const Icon(Icons.flag_outlined, size: 16),
+        icon: const Icon(Icons.flag_rounded, size: 16),
         label: const Text('Report'),
         onPressed: () => showReportSheet(context, targetType: 'review', targetId: id, what: 'review'),
       ),

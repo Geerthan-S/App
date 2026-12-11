@@ -103,7 +103,7 @@ class _NotificationPreferencesScreenState extends State<NotificationPreferencesS
                       const GroupLabel('Quiet hours (India time)'),
                       RowGroup(children: [
                         ListRow(
-                          icon: Icons.bedtime_outlined,
+                          icon: Icons.bedtime_rounded,
                           title: 'Quiet hours',
                           subtitle: 'Hold pushes overnight; they stay in your inbox',
                           trailing: Switch(

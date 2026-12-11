@@ -84,7 +84,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                   RowGroup(children: [
                     for (final d in devices)
                       ListRow(
-                        icon: Icons.smartphone_outlined,
+                        icon: Icons.smartphone_rounded,
                         title: d['thisDevice'] == true ? '${_platform(d)} · this device' : _platform(d),
                         subtitle: 'Active ${_when(d['lastSeenAt'] as String?)}',
                       ),
@@ -97,7 +97,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 AppSecondaryButton(
                   label: 'Sign out everywhere',
-                  icon: Icons.logout_outlined,
+                  icon: Icons.logout_rounded,
                   foregroundColor: AppColors.rose,
                   isLoading: _signingOut,
                   onPressed: _signingOut ? null : _signOutEverywhere,

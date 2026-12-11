@@ -14,11 +14,11 @@ class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
 
   static const Map<String, IconData> _icons = {
-    'message': Icons.chat_bubble_outline_outlined,
-    'confirmed': Icons.check_circle_outline_outlined,
-    'new_duty': Icons.work_outline,
-    'verification': Icons.shield_outlined,
-    'info': Icons.info_outline,
+    'message': Icons.chat_bubble_outline_rounded,
+    'confirmed': Icons.check_circle_outline_rounded,
+    'new_duty': Icons.work_outline_rounded,
+    'verification': Icons.shield_rounded,
+    'info': Icons.info_outline_rounded,
   };
 
   @override
@@ -38,7 +38,7 @@ class NotificationsScreen extends StatelessWidget {
             final notifications = snap.data ?? [];
             if (notifications.isEmpty) {
               return const EmptyStateView(
-                icon: Icons.notifications_none_outlined,
+                icon: Icons.notifications_none_rounded,
                 title: 'No notifications yet',
                 description:
                     'Updates about your duties and verifications will appear here.',
@@ -111,7 +111,7 @@ class _NotificationCard extends StatelessWidget {
     final isUnread = notification['isRead'] == false;
     final icon =
         NotificationsScreen._icons[notification['type']] ??
-        Icons.notifications_none_outlined;
+        Icons.notifications_none_rounded;
 
     return InkWell(
       onTap: () => _open(context),

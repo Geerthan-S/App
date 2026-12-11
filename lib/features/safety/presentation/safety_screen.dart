@@ -84,20 +84,20 @@ class _SafetyScreenState extends State<SafetyScreen> {
                         RowGroup(children: [
                           for (var i = 0; i < contacts.length; i++)
                             ListRow(
-                              icon: Icons.person_outline,
+                              icon: Icons.person_outline_rounded,
                               title: contacts[i].name,
                               subtitle: contacts[i].phone,
                               onTap: () => _edit(contacts, i),
                               trailing: IconButton(
                                 tooltip: 'Remove',
-                                icon: const Icon(Icons.delete_outline, color: AppColors.rose),
+                                icon: const Icon(Icons.delete_outline_rounded, color: AppColors.rose),
                                 onPressed: () => _save([...contacts]..removeAt(i)),
                               ),
                             ),
                         ]),
                       const SizedBox(height: AppSpacing.sm),
                       if (contacts.length < max)
-                        AppSecondaryButton(label: 'Add contact', icon: Icons.person_add_alt, onPressed: () => _edit(contacts)),
+                        AppSecondaryButton(label: 'Add contact', icon: Icons.person_add_alt_rounded, onPressed: () => _edit(contacts)),
                     ],
                   );
                 },

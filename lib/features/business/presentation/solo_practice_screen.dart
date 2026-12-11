@@ -34,7 +34,7 @@ class SoloPracticeEntry extends StatelessWidget {
           onTap: () => context.push('/solo-practice'),
           child: Row(
             children: [
-              Icon(Icons.person_search_outlined, size: 24, color: colors.textPrimary),
+              Icon(Icons.person_search_rounded, size: 24, color: colors.textPrimary),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
@@ -47,7 +47,7 @@ class SoloPracticeEntry extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_outlined, color: colors.textMuted, size: 20),
+              Icon(Icons.chevron_right_rounded, color: colors.textMuted, size: 20),
             ],
           ),
         );

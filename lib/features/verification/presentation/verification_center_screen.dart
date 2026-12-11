@@ -232,7 +232,7 @@ class _VerificationCenterScreenState
       return Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.support_agent_outlined, size: 16, color: colors.textMuted),
+          Icon(Icons.support_agent_rounded, size: 16, color: colors.textMuted),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -265,7 +265,7 @@ class _VerificationCenterScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.gavel_outlined, size: 18),
+            const Icon(Icons.gavel_rounded, size: 18),
             const SizedBox(width: 8),
             Text('Appeal', style: AppTypography.headingSmall(colors.textPrimary)),
             const Spacer(),
@@ -281,7 +281,7 @@ class _VerificationCenterScreenState
             const SizedBox(height: AppSpacing.sm),
             AppSecondaryButton(
               label: 'Appeal this decision',
-              icon: Icons.gavel_outlined,
+              icon: Icons.gavel_rounded,
               isLoading: _isAppealing,
               onPressed: _isAppealing ? null : _appeal,
             ),
@@ -350,7 +350,7 @@ class _VerificationCenterScreenState
         title: Text(loc.translate('verificationCenter')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.translate_outlined),
+            icon: const Icon(Icons.translate_rounded),
             tooltip: 'Language Navigation',
             onPressed: () => LanguageSelectorDialog.show(context),
           ),

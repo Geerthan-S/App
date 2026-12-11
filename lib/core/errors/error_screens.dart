@@ -115,7 +115,7 @@ class NotFoundScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ErrorScaffold(
-      icon: Icons.signpost_outlined,
+      icon: Icons.signpost_rounded,
       iconColor: AppColors.amber,
       title: "Page Not Found",
       message: attemptedPath != null && attemptedPath!.isNotEmpty
@@ -138,7 +138,7 @@ class AppErrorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ErrorScaffold(
-      icon: Icons.error_outline_outlined,
+      icon: Icons.error_outline_rounded,
       iconColor: AppColors.rose,
       title: 'Something Went Wrong',
       message:
@@ -160,7 +160,7 @@ class NoConnectionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ErrorScaffold(
-      icon: Icons.wifi_off_outlined,
+      icon: Icons.wifi_off_rounded,
       iconColor: AppColors.textDarkMuted,
       title: 'No Internet Connection',
       message: "You're offline. Check your connection and try again.",
@@ -186,7 +186,7 @@ class ContentNotFoundScreen extends StatelessWidget {
     this.title = 'Not Found',
     this.message =
         'This content may have been removed or is no longer available.',
-    this.icon = Icons.search_off_outlined,
+    this.icon = Icons.search_off_rounded,
     required this.actionLabel,
     required this.onAction,
   });

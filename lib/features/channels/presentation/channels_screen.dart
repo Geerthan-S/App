@@ -143,8 +143,8 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
               title: const Text('Community'),
               actions: [
                 if (channelsOn) ...[
-                  IconButton(tooltip: 'Join with code', icon: const Icon(Icons.vpn_key_outlined), onPressed: _joinByCode),
-                  IconButton(tooltip: 'New channel', icon: const Icon(Icons.add_comment_outlined), onPressed: _create),
+                  IconButton(tooltip: 'Join with code', icon: const Icon(Icons.vpn_key_rounded), onPressed: _joinByCode),
+                  IconButton(tooltip: 'New channel', icon: const Icon(Icons.add_comment_rounded), onPressed: _create),
                   PopupMenuButton<String>(
                     onSelected: (_) => BlockedSheet.show(context),
                     itemBuilder: (_) => const [PopupMenuItem(value: 'blocked', child: Text('Blocked'))],
@@ -174,7 +174,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
         if (chats == null) return const LoadingView();
         if (chats.isEmpty) {
           return const EmptyStateView(
-            icon: Icons.forum_outlined,
+            icon: Icons.forum_rounded,
             title: 'No chats yet',
             description: 'Join a channel in Discover. To message a doctor, long-press their message in a channel.',
           );
@@ -201,7 +201,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
           if (aiOn) ...[
             RowGroup(children: [
               ListRow(
-                icon: Icons.auto_awesome_outlined,
+                icon: Icons.auto_awesome_rounded,
                 iconColor: AppColors.amber,
                 title: 'meDiAC AI',
                 subtitle: 'Ask a clinical question or share a de-identified photo',
@@ -211,14 +211,14 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
             const SizedBox(height: AppSpacing.lg),
           ],
           if (!channelsOn)
-            const EmptyStateView(icon: Icons.forum_outlined, title: 'Channels are coming soon', description: 'Discussion channels for doctors will open here.')
+            const EmptyStateView(icon: Icons.forum_rounded, title: 'Channels are coming soon', description: 'Discussion channels for doctors will open here.')
           else ...[
                   const GroupLabel('Recommended for you'),
                   TextField(
                     controller: _search,
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _load(),
-                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search channels'),
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Search channels'),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   FutureBuilder<List<Map<String, dynamic>>>(
@@ -232,7 +232,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
                       return RowGroup(children: [
                         for (final c in list)
                           ListRow(
-                            icon: Icons.tag,
+                            icon: Icons.tag_rounded,
                             title: c['name'] as String,
                             subtitle: [
                               '${c['memberCount']} members',
