@@ -1,5 +1,14 @@
 # Implementation Status Matrix
 
+## iOS target (2026-12-12, branch `ios-target`)
+
+Detail and the owner checklist: `docs/launch/ios-setup.md`. Not built, not deployed, not submitted.
+
+- `IMPLEMENTED LOCALLY`: `ios/` project (bundle ID `com.geerthan.healthcareworkforce`, name meDiAC, iOS 15.0), purpose strings, push and App Attest entitlements, `PrivacyInfo.xcprivacy`, app icon, iOS `FirebaseOptions`, App Check `appleProvider`, Google sign-in hidden on iOS (Guideline 4.8), iOS-only update link in the release gate.
+- `IMPLEMENTED` externally: Firebase iOS app `1:415742364224:ios:199de280973a5690132da5` registered in `doctor-c7c29`.
+- `TESTED`: `flutter analyze` adds no issues; Flutter 32 tests pass. No iOS build: Xcode and CocoaPods are not installed.
+- `BLOCKED_EXTERNAL`: Xcode, Apple Developer Program (organization, D-U-N-S), App ID capabilities, APNs key in FCM, App Attest in App Check, device testing, TestFlight, App Store Connect listing.
+
 ## 5 Dec 2026 requirements build (2026-12-11)
 
 Plan and per-requirement detail: `docs/product/requirements-2026-12-05-plan.md`. Not committed, not deployed.
