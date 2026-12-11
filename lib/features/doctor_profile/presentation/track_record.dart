@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'review_sheet.dart' show lowRatingReasons;
 import 'package:intl/intl.dart';
 import '../../../core/widgets/report_sheet.dart';
-import '../../../core/widgets/ui_kit.dart' show AssuredBadge;
+import '../../../core/widgets/ui_kit.dart' show AssuredBadge, InitialsAvatar;
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
@@ -305,6 +305,13 @@ class DoctorPublicProfileScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
+                        InitialsAvatar(
+                          name: '${profile['fullName']}',
+                          size: 52,
+                          fallback: 'Dr',
+                          photoPath: profile['photoPath'] as String?,
+                        ),
+                        const SizedBox(width: 12),
                         Flexible(child: Text('${profile['fullName']}', style: AppTypography.headingMedium(colors.textPrimary))),
                         const SizedBox(width: 4),
                         const Icon(Icons.verified_outlined, color: AppColors.emerald, size: 18),

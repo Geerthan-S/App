@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'profile_photo.dart';
 import '../design_system/app_colors.dart';
 import '../design_system/app_typography.dart';
 import '../design_system/app_spacing.dart';
@@ -602,11 +603,15 @@ class InitialsAvatar extends StatelessWidget {
   final double size;
   final String fallback;
 
+  /// Storage path of the person's own photo; shown instead of initials when set.
+  final String? photoPath;
+
   const InitialsAvatar({
     super.key,
     required this.name,
     this.size = 40,
     this.fallback = 'D',
+    this.photoPath,
   });
 
   static String initialsOf(String name, {String fallback = 'D'}) {
@@ -623,6 +628,17 @@ class InitialsAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final initials = _initials(context);
+    final path = photoPath;
+    if (path == null || path.isEmpty) return initials;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: ProfilePhotoImage(path: path, size: size, fallback: initials),
+    );
+  }
+
+  Widget _initials(BuildContext context) {
     final colors = context.appColors;
     return Container(
       width: size,

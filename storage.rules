@@ -82,6 +82,20 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
+    // Profile photos. Each user writes only their own folder; setProfilePhoto
+    // re-checks the file before the path is put on the profile. Signed-in users
+    // can see photos (hospitals see applicants' photos); bytes are screened
+    // against the declared type on upload, like logos.
+    match /public/avatars/{uid}/{fileName} {
+      allow get: if isAuthenticated();
+      allow create: if isOwner(uid)
+        && fileName.matches('[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.(jpg|jpeg|png|webp)')
+        && request.resource.size > 0
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow list, update, delete: if false;
+    }
+
     // Community channel media (voice notes, images). Members upload into their own
     // folder; sendChannelMessage re-checks type and size before posting.
     match /channels/{channelId}/{uid}/{fileName} {

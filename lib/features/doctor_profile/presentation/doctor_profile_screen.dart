@@ -5,6 +5,7 @@
 
 import '../../../core/firebase/app_firebase.dart';
 import 'package:flutter/material.dart';
+import '../../../core/widgets/profile_photo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
@@ -30,6 +31,8 @@ class DoctorProfileScreen extends ConsumerStatefulWidget {
 
 class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
   String _fullName = '';
+  String? _photoPath;
+  bool _photoBusy = false;
   String _qualifications = '';
   String _council = '';
   String _registrationNo = '';
@@ -56,6 +59,7 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
     if (!mounted || profile == null) return;
     setState(() {
       _fullName = profile['fullName'] as String? ?? '';
+      _photoPath = profile['photoPath'] as String?;
       _qualifications = profile['qualification'] as String? ?? '';
       _council = profile['council'] as String? ?? '';
       _registrationNo = profile['registrationNo'] as String? ?? '';
@@ -329,6 +333,22 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
     );
   }
 
+  Future<void> _changePhoto() async {
+    setState(() => _photoBusy = true);
+    try {
+      final path = await ProfilePhotos.pickAndSet();
+      if (path != null && mounted) setState(() => _photoPath = path);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e is StateError ? e.message : 'Could not update your photo. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -373,7 +393,37 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
               // Identity
               Row(
                 children: [
-                  InitialsAvatar(name: _fullName, size: 64, fallback: 'Dr'),
+                  Semantics(
+                    button: true,
+                    label: 'Change profile photo',
+                    child: GestureDetector(
+                      onTap: _photoBusy ? null : _changePhoto,
+                      child: Stack(
+                        children: [
+                          InitialsAvatar(name: _fullName, size: 64, fallback: 'Dr', photoPath: _photoPath),
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: colors.accent,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: colors.bg, width: 2),
+                              ),
+                              child: _photoBusy
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(5),
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.photo_camera_rounded, size: 13, color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(

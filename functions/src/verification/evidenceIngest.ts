@@ -13,7 +13,7 @@ const doctorEvidencePath = new RegExp(`^verification/doctor/([^/]+)/([^/]+)/${uu
 const organizationEvidencePath = new RegExp(`^verification/organization/([^/]+)/([^/]+)/${uuidFile}$`);
 const maxBytes = 10 * 1024 * 1024;
 
-const brandingPath = /^public\/branding\/[^/]+\/[^/]+$/;
+const brandingPath = /^public\/(branding|avatars)\/[^/]+\/[^/]+$/;
 
 /** The slice of a Storage file the branding screen uses (a seam for tests). */
 export interface ScreenableFile {

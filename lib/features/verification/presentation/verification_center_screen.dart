@@ -9,18 +9,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/constants/app_constants.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_buttons.dart';
 import '../../../core/design_system/app_cards.dart';
-import '../../../core/design_system/app_inputs.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/language_selector_dialog.dart';
 import '../../../core/localization/language_provider.dart';
-import '../domain/verification_models.dart';
 import '../data/verification_repository.dart';
+import '../../../core/widgets/onboarding_steps.dart';
+import '../../doctor_profile/data/doctor_repository.dart';
 import '../../settings/data/account_repository.dart' show callableErrorMessage;
 
 class VerificationCenterScreen extends ConsumerStatefulWidget {
@@ -34,11 +33,7 @@ class VerificationCenterScreen extends ConsumerStatefulWidget {
 class _VerificationCenterScreenState
     extends ConsumerState<VerificationCenterScreen> {
   final _repo = VerificationRepository();
-  final _regNoController = TextEditingController();
-  final _nameController = TextEditingController();
-  final _qualificationController = TextEditingController();
-  String _selectedCouncil =
-      AppConstants.medicalCouncils[1]; // Tamil Nadu Medical Council
+  Map<String, dynamic>? _profile;
 
   String _caseStatus = 'loading';
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _caseSubscription;
@@ -50,30 +45,41 @@ class _VerificationCenterScreenState
   String? _rejectedCaseId;
   Map<String, dynamic>? _rejectedCase;
   bool _isAppealing = false;
-  bool _isChecking = false;
   bool _isSubmitting = false;
   bool _isUploading = false;
-  VerificationResult? _lastResult;
 
   final List<Map<String, dynamic>> _uploadedDocuments = [];
 
-  Future<void> _submitCase() async {
+  bool get _canEdit => _caseStatus == 'draft' || _caseStatus == 'needs_information' || _caseStatus == 'not_started';
+
+  /// Submits the case and asks for the registry review in one step, so the
+  /// doctor never has to press two buttons in the right order.
+  Future<void> _submitForVerification() async {
     setState(() => _isSubmitting = true);
     try {
-      await _repo.submitCurrentCase();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Case submitted for verifier review.')),
-        );
+      if (_caseStatus == 'draft' || _caseStatus == 'needs_information') {
+        await _repo.submitCurrentCase();
       }
-    } catch (_) {
+      final profile = _profile ?? const <String, dynamic>{};
+      final result = await _repo.verifyRegistration(
+        caseId: await _repo.currentDoctorCaseId(),
+        council: profile['council'] as String? ?? '',
+        registrationNumber: profile['registrationNo'] as String? ?? '',
+        fullName: profile['fullName'] as String? ?? '',
+        qualification: profile['qualification'] as String? ?? '',
+      );
+      if (!mounted) return;
+      setState(() => _caseStatus = result.caseStatus);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.emerald,
+          content: Text('Sent for review. We will notify you when a reviewer decides.'),
+        ),
+      );
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not submit this case. Complete your profile and try again.',
-            ),
-          ),
+          SnackBar(content: Text(callableErrorMessage(e, 'Could not send for review. Try again.'))),
         );
       }
     } finally {
@@ -81,10 +87,34 @@ class _VerificationCenterScreenState
     }
   }
 
+  Widget _detailRow(AppColorsExtension colors, String label, Object? value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(label, style: AppTypography.bodySmall(colors.textMuted)),
+          ),
+          Expanded(
+            child: Text(
+              '${value ?? ''}'.isEmpty ? '-' : '$value',
+              style: AppTypography.bodyMedium(colors.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     _loadPersistedCaseStatus();
+    DoctorRepository.getProfile().then((p) {
+      if (mounted) setState(() => _profile = p);
+    });
   }
 
   Future<void> _loadPersistedCaseStatus() async {
@@ -266,61 +296,7 @@ class _VerificationCenterScreenState
     _caseSubscription?.cancel();
     _rejectedSubscription?.cancel();
     _evidenceSubscription?.cancel();
-    _regNoController.dispose();
-    _nameController.dispose();
-    _qualificationController.dispose();
     super.dispose();
-  }
-
-  Future<void> _runVerificationCheck() async {
-    final regNo = _regNoController.text.trim();
-    if (regNo.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a valid Registration Number.'),
-        ),
-      );
-      return;
-    }
-
-    setState(() => _isChecking = true);
-
-    try {
-      final result = await _repo.verifyRegistration(
-        caseId: await _repo.currentDoctorCaseId(),
-        council: _selectedCouncil,
-        registrationNumber: regNo,
-        fullName: _nameController.text.trim(),
-        qualification: _qualificationController.text.trim(),
-      );
-
-      if (mounted) {
-        setState(() {
-          _isChecking = false;
-          _lastResult = result;
-          _caseStatus = result.caseStatus;
-        });
-
-        final message = result.outcome == 'SOURCE_UNAVAILABLE'
-            ? 'Official registry access is unavailable. Your case awaits manual review.'
-            : 'Your registration check was recorded for reviewer assessment.';
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(backgroundColor: AppColors.amber, content: Text(message)),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _isChecking = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Verification could not be completed. Complete onboarding and try again.',
-            ),
-          ),
-        );
-      }
-    }
   }
 
   Future<void> _uploadEvidenceDocument() async {
@@ -386,6 +362,10 @@ class _VerificationCenterScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (_canEdit) ...[
+                const OnboardingSteps(current: 3, label: 'Verify your registration'),
+                const SizedBox(height: AppSpacing.lg),
+              ],
               // Case Status Header Card
               AppCard(
                 child: Column(
@@ -421,291 +401,103 @@ class _VerificationCenterScreenState
               ),
               const SizedBox(height: AppSpacing.lg),
 
-              // Interactive Verification Input Form
-              Text(
-                'Registration Credentials & Authority',
-                style: AppTypography.headingSmall(colors.textPrimary),
+              _StepCard(
+                number: 1,
+                title: 'Your registration details',
+                done: _profile != null,
+                child: _profile == null
+                    ? Text(
+                        'Finish your doctor profile first.',
+                        style: AppTypography.bodyMedium(colors.textSecondary),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _detailRow(colors, 'Name', _profile!['fullName']),
+                          _detailRow(colors, 'Council', _profile!['council']),
+                          _detailRow(colors, 'Registration no.', _profile!['registrationNo']),
+                          _detailRow(colors, 'Qualification', _profile!['qualification']),
+                          const SizedBox(height: 4),
+                          Text(
+                            'These come from your profile. To change them, edit your profile; a change starts a new review.',
+                            style: AppTypography.bodySmall(colors.textMuted),
+                          ),
+                        ],
+                      ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              AppCard(
+              const SizedBox(height: AppSpacing.md),
+              _StepCard(
+                number: 2,
+                title: 'Upload your registration certificate',
+                done: _uploadedDocuments.isNotEmpty,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Medical council',
-                      style: AppTypography.labelBold(colors.textSecondary),
+                      'A clear photo or PDF of your council registration certificate. Only the reviewer can open it.',
+                      style: AppTypography.bodyMedium(colors.textSecondary),
                     ),
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<String>(
-                      value: _selectedCouncil,
-                      isExpanded: true,
-                      dropdownColor: colors.surface,
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                      style: AppTypography.bodyLarge(colors.textPrimary),
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: colors.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusSm,
-                          ),
-                          borderSide: BorderSide(color: colors.border),
+                    const SizedBox(height: AppSpacing.sm),
+                    for (final doc in _uploadedDocuments)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Icon(Icons.description_rounded, color: colors.textSecondary, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${doc['fileName']} · ${doc['size']}',
+                                style: AppTypography.bodyMedium(colors.textPrimary),
+                              ),
+                            ),
+                            Text(
+                              doc['scanStatus'] == 'clean' ? 'Checked' : 'Checking',
+                              style: AppTypography.bodySmall(
+                                doc['scanStatus'] == 'clean' ? AppColors.emerald : colors.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      items: AppConstants.medicalCouncils
-                          .map(
-                            (c) => DropdownMenuItem(
-                              value: c,
-                              child: Text(c, overflow: TextOverflow.ellipsis),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) =>
-                          setState(() => _selectedCouncil = val!),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      label: 'Registration number',
-                      controller: _regNoController,
-                      hintText: 'e.g. TNMC_98234 or KMC_45678',
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      label: 'Doctor registered name',
-                      controller: _nameController,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      label: 'Primary qualification',
-                      controller: _qualificationController,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    if (_caseStatus == 'draft' ||
-                        _caseStatus == 'needs_information') ...[
-                      AppButton(
-                        label: 'Submit Case for Review',
-                        isLoading: _isSubmitting,
-                        icon: Icons.send_outlined,
-                        onPressed: _submitCase,
+                    if (_canEdit)
+                      AppSecondaryButton(
+                        label: _uploadedDocuments.isEmpty ? 'Upload certificate' : 'Add another page',
+                        isLoading: _isUploading,
+                        icon: Icons.upload_file_rounded,
+                        foregroundColor: colors.accent,
+                        onPressed: _uploadEvidenceDocument,
                       ),
-                      const SizedBox(height: AppSpacing.md),
-                    ],
-                    AppButton(
-                      label: 'Request Registration Review',
-                      isLoading: _isChecking,
-                      icon: Icons.verified_user_outlined,
-                      onPressed:
-                          [
-                            'submitted',
-                            'under_review',
-                            'needs_information',
-                          ].contains(_caseStatus)
-                          ? _runVerificationCheck
-                          : null,
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _StepCard(
+                number: 3,
+                title: 'Send for review',
+                done: ['submitted', 'under_review', 'approved'].contains(_caseStatus),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'A reviewer checks your details against the official National Medical Commission or state council register, then approves your profile. You get a notification either way.',
+                      style: AppTypography.bodyMedium(colors.textSecondary),
                     ),
+                    if (_canEdit) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      AppButton(
+                        label: 'Send for review',
+                        isLoading: _isSubmitting,
+                        icon: Icons.send_rounded,
+                        onPressed: _profile != null && _uploadedDocuments.isNotEmpty
+                            ? _submitForVerification
+                            : null,
+                      ),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-
-              // Side-by-Side Comparison Card
-              if (_lastResult != null) ...[
-                Text(
-                  'Verification Review Result',
-                  style: AppTypography.headingSmall(colors.textPrimary),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                AppCard(
-                  borderColor: _lastResult!.outcome == 'MATCH'
-                      ? AppColors.emerald.withValues(alpha: 0.5)
-                      : (_lastResult!.outcome == 'MISMATCH'
-                            ? AppColors.amber.withValues(alpha: 0.5)
-                            : AppColors.rose.withValues(alpha: 0.5)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                _lastResult!.outcome == 'MATCH'
-                                    ? Icons.check_circle_outlined
-                                    : (_lastResult!.outcome == 'MISMATCH'
-                                          ? Icons.warning_amber_outlined
-                                          : Icons.error_outline_outlined),
-                                color: _lastResult!.outcome == 'MATCH'
-                                    ? AppColors.emerald
-                                    : (_lastResult!.outcome == 'MISMATCH'
-                                          ? AppColors.amber
-                                          : AppColors.rose),
-                                size: 22,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Outcome: ${_lastResult!.outcome}',
-                                style: AppTypography.labelBold(
-                                  _lastResult!.outcome == 'MATCH'
-                                      ? AppColors.emerald
-                                      : (_lastResult!.outcome == 'MISMATCH'
-                                            ? AppColors.amber
-                                            : AppColors.rose),
-                                ),
-                              ),
-                            ],
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(
-                                AppSpacing.radiusPill,
-                              ),
-                            ),
-                            child: Text(
-                              'Confidence ${_lastResult!.confidenceScore}%',
-                              style: AppTypography.bodySmall(colors.textMuted),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      if (_lastResult!.discrepancySummary != null)
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: AppColors.amber.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                            border: Border.all(
-                              color: AppColors.amber.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Text(
-                            '⚠️ ${_lastResult!.discrepancySummary}',
-                            style: AppTypography.bodySmall(AppColors.amber),
-                          ),
-                        ),
-                      const Divider(),
-                      ..._lastResult!.fieldComparisons.map((cmp) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
-                            children: [
-                              Icon(
-                                cmp.isMatch
-                                    ? Icons.check_outlined
-                                    : Icons.close_outlined,
-                                color: cmp.isMatch
-                                    ? AppColors.emerald
-                                    : AppColors.rose,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                flex: 2,
-                                child: Text(
-                                  cmp.field,
-                                  style: AppTypography.bodySmall(
-                                    colors.textMuted,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                flex: 3,
-                                child: Text(
-                                  cmp.submitted,
-                                  style: AppTypography.bodySmall(
-                                    colors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                flex: 3,
-                                child: Text(
-                                  cmp.official,
-                                  style: AppTypography.bodySmall(
-                                    colors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-              ],
-
-              // Private Evidence Documents Vault
-              Text(
-                'Private Evidence Vault (Zero Public Access)',
-                style: AppTypography.headingSmall(colors.textPrimary),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _uploadedDocuments.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(height: AppSpacing.xs),
-                itemBuilder: (context, index) {
-                  final doc = _uploadedDocuments[index];
-                  return AppCard(
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.description_outlined,
-                          color: colors.textSecondary,
-                          size: 24,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                doc['fileName'] as String,
-                                style: AppTypography.labelBold(
-                                  colors.textPrimary,
-                                ),
-                              ),
-                              Text(
-                                '${doc['size']} • Screening: ${doc['scanStatus']}',
-                                style: AppTypography.bodySmall(
-                                  colors.textMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(
-                          Icons.lock_outlined,
-                          color: AppColors.emerald,
-                          size: 18,
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-              AppSecondaryButton(
-                label: 'Upload Registration Certificate (PDF / Image)',
-                isLoading: _isUploading,
-                icon: Icons.upload_file_outlined,
-                foregroundColor: colors.accent,
-                onPressed: _uploadEvidenceDocument,
-              ),
-              const SizedBox(height: AppSpacing.md),
 
               // Appeal & Human Review Section
               _buildAppealSection(colors),
@@ -770,6 +562,48 @@ class _AppealSheetState extends State<_AppealSheet> {
               Navigator.pop(context, text);
             },
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One numbered step of the verification checklist.
+class _StepCard extends StatelessWidget {
+  final int number;
+  final String title;
+  final bool done;
+  final Widget child;
+
+  const _StepCard({required this.number, required this.title, required this.done, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: done ? AppColors.emerald : colors.accent.withValues(alpha: 0.12),
+                ),
+                child: done
+                    ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                    : Text('$number', style: AppTypography.labelBold(colors.accent)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(title, style: AppTypography.headingSmall(colors.textPrimary))),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          child,
         ],
       ),
     );

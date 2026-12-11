@@ -12,6 +12,7 @@ import { SubmitDoctorProfileSchema } from '../shared/schemas';
 import { DomainError } from '../shared/errors';
 import { stageAudit } from '../audit/auditLogger';
 import { ACTIVE_CASE_STATUSES } from '../verification/verificationStates';
+import { getStorage } from 'firebase-admin/storage';
 
 /**
  * Fields a verifier reviews. Changing any of them invalidates verification and
@@ -174,3 +175,61 @@ export const submitDoctorProfile = domainCall('submitDoctorProfile', async (requ
 
   return { success: true, doctorId: uid, registrationNoNorm, ...result };
 }, { requireConsent: true });
+
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const avatarPathFor = (uid: string) =>
+  new RegExp(`^public/avatars/${uid}/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.(jpg|jpeg|png|webp)$`);
+
+/**
+ * Sets or clears the caller's own profile photo. The image is uploaded to
+ * public/avatars/{uid}/ first (Storage rules check owner, type and size);
+ * this call re-checks the object and records its path on the user's profile.
+ * A photo is not a credential, so verification is not affected.
+ */
+export const setProfilePhoto = domainCall('setProfilePhoto', async (request: CallableRequest) => {
+  const uid = requireAuth(request);
+  const correlationId = sanitizeCorrelationId(request.data?.correlationId);
+  const rawPath = request.data?.path;
+  const path = rawPath === null ? null : String(rawPath ?? '');
+
+  if (path !== null) {
+    if (!avatarPathFor(uid).test(path)) {
+      throw new DomainError('FILE_NOT_ALLOWED', 'Upload the photo to your own profile folder first', correlationId);
+    }
+    const file = getStorage().bucket().file(path);
+    const [exists] = await file.exists();
+    if (!exists) throw new DomainError('FILE_NOT_ALLOWED', 'The uploaded photo was not found', correlationId);
+    const [meta] = await file.getMetadata();
+    if (!AVATAR_TYPES.includes(String(meta.contentType ?? '')) || Number(meta.size ?? 0) > MAX_AVATAR_BYTES) {
+      throw new DomainError('FILE_NOT_ALLOWED', 'Use a JPEG, PNG or WebP photo up to 2 MB', correlationId);
+    }
+  }
+
+  const userRef = db().collection('users').doc(uid);
+  const doctorRef = db().collection('doctors').doc(uid);
+  const previous = await db().runTransaction(async tx => {
+    const [userSnap, doctorSnap] = await Promise.all([tx.get(userRef), tx.get(doctorRef)]);
+    const old = (doctorSnap.data()?.photoPath ?? userSnap.data()?.photoPath ?? null) as string | null;
+    const update = { photoPath: path, updatedAt: nowTimestamp() };
+    tx.set(userRef, update, { merge: true });
+    if (doctorSnap.exists) tx.update(doctorRef, update);
+    stageAudit(tx, {
+      actorId: uid,
+      actorRole: doctorSnap.exists ? 'doctor' : 'user',
+      action: 'PROFILE_PHOTO_UPDATED',
+      targetType: 'users',
+      targetId: uid,
+      reasonCode: path ? 'PHOTO_SET' : 'PHOTO_REMOVED',
+      correlationId,
+      result: 'SUCCESS',
+    });
+    return old;
+  });
+
+  // The replaced photo is no longer referenced anywhere; remove it.
+  if (previous && previous !== path && avatarPathFor(uid).test(previous)) {
+    await getStorage().bucket().file(previous).delete({ ignoreNotFound: true }).catch(() => undefined);
+  }
+  return { success: true, photoPath: path };
+}, { rateLimit: { limit: 20, windowSeconds: 3600 } });

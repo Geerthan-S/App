@@ -23,7 +23,7 @@ export { restrictSignUpProviders } from './auth/blockingFunctions';
 export { submitModerationReport, reportDutyMisconduct } from './moderation/reportFunctions';
 
 // Doctors
-export { submitDoctorProfile } from './doctors/doctorFunctions';
+export { submitDoctorProfile, setProfilePhoto } from './doctors/doctorFunctions';
 
 // Hospitals & Facilities
 export { createOrganizationDraft, addFacility, setFacilityLocation, getMyOrganizations, getHospitalProfile } from './hospitals/hospitalFunctions';

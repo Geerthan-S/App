@@ -163,6 +163,7 @@ export const getDoctorPublicProfile = domainCall('getDoctorPublicProfile', async
   return {
     doctorId,
     fullName: doctor.fullName ?? 'Doctor',
+    photoPath: doctor.photoPath ?? null,
     qualification: doctor.qualification ?? null,
     primarySpecialty: doctor.primarySpecialty ?? null,
     yearsOfExperience: doctor.yearsOfExperience ?? null,

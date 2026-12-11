@@ -177,6 +177,13 @@ describeWithEmulator('production workflows (Firestore emulator)', () => {
       return caseId;
     };
 
+    test('a doctor case cannot be sent for review without an uploaded certificate', async () => {
+      await call(submitDoctorProfile, DOCTOR, profile);
+      const { caseId } = await call<{ caseId: string }>(createVerificationCase, DOCTOR, { subjectType: 'doctor' });
+      await expectDomainError(call(submitVerificationCase, DOCTOR, { caseId }), 'VALIDATION_FAILED');
+      expect((await db().doc(`verificationCases/${caseId}`).get()).data()!.status).toBe('draft');
+    });
+
     test('approval binds to the reviewed revision and marks the doctor verified', async () => {
       const caseId = await openSubmittedCase();
       await call(recordVerificationDecision, VERIFIER,

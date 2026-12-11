@@ -121,4 +121,17 @@ runWithEmulator('Storage evidence rules against emulator', () => {
     await assertFails(owner.doc('organizations/orgA/members/doctorB').set({ role: 'owner' }));
     await assertFails(env.authenticatedContext('doctorB').firestore().doc('organizations/orgA').get());
   });
+  test('profile photos: owner writes own folder only, signed-in users can view', async () => {
+    const photo = '123e4567-e89b-42d3-a456-426614174000.jpg';
+    const ref = (uid: string, owner = 'doctorA', file = photo) =>
+      env.authenticatedContext(uid).storage(`gs://${bucket}`).ref(`public/avatars/${owner}/${file}`);
+    await assertSucceeds(Promise.resolve(ref('doctorA').put(new Uint8Array([1, 2, 3]), { contentType: 'image/jpeg' })));
+    await assertSucceeds(ref('doctorB').getMetadata());
+    await assertFails(env.unauthenticatedContext().storage(`gs://${bucket}`).ref(`public/avatars/doctorA/${photo}`).getMetadata());
+    await assertFails(Promise.resolve(ref('doctorB').put(new Uint8Array([1]), { contentType: 'image/jpeg' })));
+    await assertFails(Promise.resolve(ref('doctorA', 'doctorA', 'photo.jpg').put(new Uint8Array([1]), { contentType: 'image/jpeg' })));
+    await assertFails(Promise.resolve(ref('doctorA', 'doctorA', photo.replace('.jpg', '.png')).put(new Uint8Array([1]), { contentType: 'application/pdf' })));
+    await assertFails(Promise.resolve(ref('doctorA', 'doctorA', photo.replace('000.jpg', '001.jpg')).put(new Uint8Array(2 * 1024 * 1024 + 1), { contentType: 'image/jpeg' })));
+    await assertFails(ref('doctorA').delete());
+  });
 });

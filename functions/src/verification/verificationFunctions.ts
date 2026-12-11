@@ -209,6 +209,14 @@ export const submitVerificationCase = domainCall('submitVerificationCase', async
     if (!latest.exists || !['draft', 'needs_information'].includes(latest.data()?.status)) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'Case cannot be submitted in this state', correlationId);
     }
+    // A doctor case needs at least one uploaded proof; a reviewer cannot check
+    // a registration with nothing to compare against.
+    if (caseData.subjectType === 'doctor') {
+      const evidence = await tx.get(db().collection('verificationDocuments').where('caseId', '==', caseId).limit(1));
+      if (evidence.empty) {
+        throw new DomainError('VALIDATION_FAILED', 'Upload your registration certificate before sending for review', correlationId);
+      }
+    }
     const subject = subjectSnap.data();
     if (subject?.verificationCaseId !== caseId ||
         revisionOf(subject, 'profileRevision') !== revisionOf(latest.data(), 'subjectRevision')) {

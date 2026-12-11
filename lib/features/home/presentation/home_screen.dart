@@ -81,7 +81,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               label: 'Profile',
                               child: GestureDetector(
                                 onTap: () => context.go('/profile'),
-                                child: InitialsAvatar(name: name, size: 44),
+                                child: InitialsAvatar(
+                                  name: name,
+                                  size: 44,
+                                  photoPath: profileSnap.data?['photoPath'] as String?,
+                                ),
                               ),
                             ),
                             const Spacer(),
