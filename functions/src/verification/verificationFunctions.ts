@@ -210,8 +210,9 @@ export const submitVerificationCase = domainCall('submitVerificationCase', async
       throw new DomainError('INVALID_STATE_TRANSITION', 'Case cannot be submitted in this state', correlationId);
     }
     // A doctor case needs at least one uploaded proof; a reviewer cannot check
-    // a registration with nothing to compare against.
-    if (caseData.subjectType === 'doctor') {
+    // a registration with nothing to compare against. Relaxed only in the
+    // flagged testing mode, like the approval rule.
+    if (caseData.subjectType === 'doctor' && verificationEvidenceRequired()) {
       const evidence = await tx.get(db().collection('verificationDocuments').where('caseId', '==', caseId).limit(1));
       if (evidence.empty) {
         throw new DomainError('VALIDATION_FAILED', 'Upload your registration certificate before sending for review', correlationId);
