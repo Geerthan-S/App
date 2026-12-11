@@ -2,6 +2,7 @@
  * Application GoRouter Configuration with Auth & Role Routing
  */
 
+import '../firebase/app_firebase.dart';
 import '../../features/business/presentation/premium_screen.dart';
 import '../../features/business/presentation/solo_practice_screen.dart';
 import '../../features/safety/presentation/safety_screen.dart';
@@ -72,19 +73,19 @@ class GoRouterRefreshStream extends ChangeNotifier {
 }
 
 /// Firebase may have failed to start (offline preview, bad config). Touching
-/// FirebaseAuth.instance then throws, so routing treats the user as signed out.
+/// AppFirebase.auth then throws, so routing treats the user as signed out.
 bool get _firebaseReady => Firebase.apps.isNotEmpty;
 
 final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: '/login',
   refreshListenable: GoRouterRefreshStream(
-    _firebaseReady ? FirebaseAuth.instance.authStateChanges() : const Stream<User?>.empty(),
+    _firebaseReady ? AppFirebase.auth.authStateChanges() : const Stream<User?>.empty(),
   ),
   errorBuilder: (context, state) =>
       NotFoundScreen(attemptedPath: state.uri.toString()),
   redirect: (context, state) async {
-    final user = _firebaseReady ? FirebaseAuth.instance.currentUser : null;
+    final user = _firebaseReady ? AppFirebase.auth.currentUser : null;
     final location = state.matchedLocation;
     final isLoggingIn = location == '/login';
     // '/otp' is reached mid phone-verification, before Firebase has signed

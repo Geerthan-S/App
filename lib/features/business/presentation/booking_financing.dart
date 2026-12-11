@@ -3,6 +3,7 @@
 // Key Fact Statement, gives each consent and follows the status; the doctor
 // sees whether the lender has paid.
 
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -20,7 +21,7 @@ import '../data/cancellation_repository.dart' show BookingSide;
 
 class FinancingRepository {
   static DocumentReference<Map<String, dynamic>> _ref(String assignmentId) =>
-      FirebaseFirestore.instance.collection('financingRequests').doc(assignmentId);
+      AppFirebase.firestore.collection('financingRequests').doc(assignmentId);
 
   /// Null when there is no request, or it belongs to a colleague.
   static Stream<Map<String, dynamic>?> watch(String assignmentId) async* {
@@ -132,7 +133,7 @@ class _FinancingCardState extends State<_FinancingCard> {
     final isPoster = widget.side == BookingSide.poster;
     if (request == null && (!isPoster || widget.bookingStatus != 'confirmed')) return const SizedBox.shrink();
     final status = request?['status'] as String?;
-    final isBorrower = request?['borrowerUid'] == FirebaseAuth.instance.currentUser?.uid;
+    final isBorrower = request?['borrowerUid'] == AppFirebase.auth.currentUser?.uid;
     return AppCard(
       margin: const EdgeInsets.only(top: AppSpacing.xs),
       child: Column(

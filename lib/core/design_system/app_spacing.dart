@@ -50,6 +50,11 @@ class AppShadows {
     BoxShadow(color: colors.shadow, blurRadius: 24, offset: const Offset(0, 8)),
   ];
 
+  /// Resting card shadow for the looks that lift cards off the canvas.
+  static List<BoxShadow> card(AppColorsExtension colors) => [
+    BoxShadow(color: colors.shadow, blurRadius: 18, offset: const Offset(0, 6)),
+  ];
+
   static List<BoxShadow> subtle(AppColorsExtension colors) => [
     BoxShadow(
       color: colors.shadow.withValues(alpha: colors.shadow.a * 0.7),

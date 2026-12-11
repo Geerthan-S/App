@@ -1,10 +1,11 @@
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/config/backend_config.dart';
 
 class DutyRepository {
-  static final _db = FirebaseFirestore.instance;
+  static final _db = AppFirebase.firestore;
   static final _functions = BackendConfig.functions;
   static final _dateFmt = DateFormat('d MMM, hh:mm a');
 

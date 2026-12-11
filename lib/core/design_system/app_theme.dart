@@ -11,6 +11,35 @@ import 'package:flutter/services.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 import 'app_spacing.dart';
+import 'app_style.dart';
+
+export 'app_style.dart';
+
+/// The look options under review (Dec 2026). [current] picks the one the app
+/// uses; the screenshot renderer switches it to compare them.
+enum AppThemeVariant {
+  /// Today's Royal Blue theme, unchanged.
+  original('Current', AppStyle.original, AppColorsExtension.light),
+
+  /// Option 1: white, hairline borders, figures in a stat card. Quiet and clinical.
+  clinical('Clinical Clean', AppStyle.clinical, AppColorsExtension.lightClinical),
+
+  /// Option 2: navy header band and navy navigation. Confident, executive.
+  midnight('Midnight Navy', AppStyle.midnight, AppColorsExtension.lightMidnight),
+
+  /// Option 3: royal-to-cyan gradient hero, soft sky canvas, pill buttons.
+  sky('Sky Gradient', AppStyle.sky, AppColorsExtension.lightSky),
+
+  /// Chosen look (Dec 12): Midnight Navy faded into royal blue, pill shapes.
+  midnightFade('Midnight Fade', AppStyle.midnightFade, AppColorsExtension.lightMidnight);
+
+  const AppThemeVariant(this.label, this.style, this.lightColors);
+  final String label;
+  final AppStyle style;
+  final AppColorsExtension lightColors;
+
+  static AppThemeVariant current = midnightFade;
+}
 
 class AppTheme {
   static ThemeData get darkTheme => _build(
@@ -23,7 +52,7 @@ class AppTheme {
 
   static ThemeData get lightTheme => _build(
     brightness: Brightness.light,
-    colors: AppColorsExtension.light,
+    colors: AppThemeVariant.current.lightColors,
     overlayStyle: SystemUiOverlayStyle.dark.copyWith(
       statusBarColor: Colors.transparent,
     ),
@@ -65,7 +94,7 @@ class AppTheme {
       canvasColor: colors.bg,
       primaryColor: colors.accent,
       colorScheme: colorScheme,
-      extensions: [colors],
+      extensions: [colors, AppThemeVariant.current.style],
       splashFactory: InkSparkle.splashFactory,
       textTheme: TextTheme(
         headlineMedium: AppTypography.display(colors.textPrimary),

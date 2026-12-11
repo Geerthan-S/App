@@ -6,6 +6,7 @@
 // users straight back in. If the document cannot be read (offline, Firebase
 // unavailable) the app is never blocked; the server still enforces every rule.
 
+import '../firebase/app_firebase.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -58,7 +59,7 @@ class _AppReleaseGateState extends State<AppReleaseGate> {
     } catch (_) {
       return; // Without a known version, never block the app.
     }
-    _sub = FirebaseFirestore.instance.collection('appVersions').doc('current').snapshots().listen(
+    _sub = AppFirebase.firestore.collection('appVersions').doc('current').snapshots().listen(
       (snap) {
         if (mounted) setState(() => _release = snap.data());
       },

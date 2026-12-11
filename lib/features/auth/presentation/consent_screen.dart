@@ -2,8 +2,8 @@
  * Authentication — Professional Consent & Privacy Notice
  */
 
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,7 +30,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
 
   /// Onboarding only advances after the server has persisted this consent version.
   Future<void> _accept() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppFirebase.auth.currentUser?.uid;
     if (uid == null) return;
     setState(() {
       _submitting = true;

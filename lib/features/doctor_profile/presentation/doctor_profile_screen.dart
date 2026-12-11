@@ -3,7 +3,7 @@
  * Manages identity, qualifications, specialties, locations, bio, and re-verification triggers.
  */
 
-import 'package:firebase_auth/firebase_auth.dart';
+import '../../../core/firebase/app_firebase.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -46,7 +46,7 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _uid = FirebaseAuth.instance.currentUser?.uid;
+    _uid = AppFirebase.auth.currentUser?.uid;
     _loadProfile();
     _loadReviews();
   }
@@ -80,7 +80,7 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
   }
 
   Future<void> _loadReviews() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppFirebase.auth.currentUser?.uid;
     if (uid == null) return;
     DoctorRepository.watchReviews(uid).listen((reviews) {
       if (!mounted) return;

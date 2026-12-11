@@ -2,6 +2,7 @@
  * Authentication Repository — Google Sign-In via Firebase Authentication
  */
 
+import '../../../core/firebase/app_firebase.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/config/local_test_config.dart';
@@ -15,7 +16,7 @@ class AuthRepository {
   final GoogleSignIn _googleSignIn;
 
   AuthRepository({FirebaseAuth? firebaseAuth, GoogleSignIn? googleSignIn})
-    : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+    : _firebaseAuth = firebaseAuth ?? AppFirebase.auth,
       _googleSignIn = googleSignIn ?? GoogleSignIn(scopes: const ['email']);
 
   Stream<User?> get authStateChanges => _firebaseAuth.authStateChanges();

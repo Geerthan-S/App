@@ -2,6 +2,7 @@
 // never holds duty pay: the poster marks it paid, the doctor confirms it, and
 // overtime counts once the other side agrees. The server checks every step.
 
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
@@ -184,7 +185,7 @@ class _DutyPayPanelState extends State<DutyPayPanel> {
     final colors = context.appColors;
     final isDoctor = widget.side == BookingSide.doctor;
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('assignments').doc(widget.assignmentId).snapshots(),
+      stream: AppFirebase.firestore.collection('assignments').doc(widget.assignmentId).snapshots(),
       builder: (context, snap) {
         final a = snap.data?.data();
         if (a == null || !const {'confirmed', 'in_progress', 'completed'}.contains(a['status'])) {
@@ -235,7 +236,7 @@ class _DutyPayPanelState extends State<DutyPayPanel> {
         ];
         final terms = a['termsSnapshot'] as Map? ?? const {};
         final timing = StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance.collection('attendance').doc(widget.assignmentId).snapshots(),
+          stream: AppFirebase.firestore.collection('attendance').doc(widget.assignmentId).snapshots(),
           builder: (context, att) {
             final data = att.data?.data();
             final line = timingSummary(

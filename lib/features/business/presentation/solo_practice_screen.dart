@@ -2,7 +2,7 @@
 // practice with one facility (practice address plus map pin), then continues on
 // the posting dashboard.
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -90,7 +90,7 @@ class _SoloPracticeScreenState extends State<SoloPracticeScreen> {
     return true;
   }
 
-  Future<bool> _hasFacility(String orgId) async => (await FirebaseFirestore.instance
+  Future<bool> _hasFacility(String orgId) async => (await AppFirebase.firestore
           .collection('organizations')
           .doc(orgId)
           .collection('facilities')

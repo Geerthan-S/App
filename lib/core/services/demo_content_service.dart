@@ -2,6 +2,7 @@
 // the client review. The server does nothing unless an admin has turned the
 // demo workspace on, and seeds each user and each hospital only once.
 
+import '../firebase/app_firebase.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -14,7 +15,7 @@ class DemoContentService {
   static StreamSubscription<User?>? _authSub;
 
   static void start() {
-    _authSub ??= FirebaseAuth.instance.authStateChanges().listen((user) {
+    _authSub ??= AppFirebase.auth.authStateChanges().listen((user) {
       if (user != null) unawaited(ensure());
     });
   }

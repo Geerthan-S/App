@@ -3,9 +3,8 @@
  * Handles communication with Cloud Functions Verification Engine and Cloud Storage evidence upload.
  */
 
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
@@ -54,9 +53,9 @@ class VerificationRepository {
   /// the profile's current revision, or opens a new review cycle when the
   /// previous case was decided or the credentials changed since.
   Future<String> currentDoctorCaseId() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppFirebase.auth.currentUser?.uid;
     if (uid == null) throw StateError('Sign in before submitting evidence.');
-    final profile = await FirebaseFirestore.instance
+    final profile = await AppFirebase.firestore
         .collection('doctors')
         .doc(uid)
         .get();
@@ -95,7 +94,7 @@ class VerificationRepository {
     required String caseId,
     required String doctorUid,
   }) async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppFirebase.auth.currentUser?.uid;
     if (uid == null || uid != doctorUid) {
       throw StateError('Sign in with the account submitting this evidence.');
     }

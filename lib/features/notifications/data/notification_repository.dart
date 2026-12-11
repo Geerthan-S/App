@@ -1,12 +1,12 @@
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 
 class NotificationRepository {
-  static final _db = FirebaseFirestore.instance;
+  static final _db = AppFirebase.firestore;
   static final _fmt = DateFormat('d MMM');
 
-  static String? get _uid => FirebaseAuth.instance.currentUser?.uid;
+  static String? get _uid => AppFirebase.auth.currentUser?.uid;
 
   static Stream<List<Map<String, dynamic>>> watchAll() {
     final uid = _uid;

@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -94,7 +94,7 @@ class _CreateDutyScreenState extends ConsumerState<CreateDutyScreen> {
   Future<void> _loadFacilities(String orgId) async {
     setState(() => _facilities = []);
     try {
-      final snap = await FirebaseFirestore.instance
+      final snap = await AppFirebase.firestore
           .collection('organizations')
           .doc(orgId)
           .collection('facilities')

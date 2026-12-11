@@ -3,19 +3,19 @@
 // Cloud Functions. Media is read with the signed-in user's permissions (no
 // public links).
 
+import '../../../core/firebase/app_firebase.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/config/backend_config.dart';
 import '../domain/chat_models.dart';
 
 class ChannelRepository {
-  static final _db = FirebaseFirestore.instance;
+  static final _db = AppFirebase.firestore;
 
   static DocumentReference<Map<String, dynamic>> _doc(ChatRef chat) =>
       _db.collection(chat.isDirect ? 'directThreads' : 'channels').doc(chat.id);
@@ -25,7 +25,7 @@ class ChannelRepository {
     return Map<String, dynamic>.from(result.data);
   }
 
-  static String? get uid => FirebaseAuth.instance.currentUser?.uid;
+  static String? get uid => AppFirebase.auth.currentUser?.uid;
 
   /// Channels the user belongs to, by membership index, newest first.
   static Stream<List<String>> watchMyChannelIds() {

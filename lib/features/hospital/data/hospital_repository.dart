@@ -1,3 +1,4 @@
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
@@ -5,7 +6,7 @@ import '../../../core/config/backend_config.dart';
 
 class HospitalRepository {
   static Stream<List<Map<String, dynamic>>> watchOrgDuties(String orgId) {
-    return FirebaseFirestore.instance
+    return AppFirebase.firestore
         .collection('duties')
         .where('organizationId', isEqualTo: orgId)
         .orderBy('createdAt', descending: true)
@@ -14,7 +15,7 @@ class HospitalRepository {
   }
 
   static Stream<List<Map<String, dynamic>>> watchOrgAssignments(String orgId) {
-    return FirebaseFirestore.instance
+    return AppFirebase.firestore
         .collection('assignments')
         .where('organizationId', isEqualTo: orgId)
         .orderBy('updatedAt', descending: true)
@@ -43,7 +44,7 @@ class HospitalRepository {
   /// details shown to the hospital come from the immutable snapshot captured
   /// when the doctor applied.
   static Future<List<Map<String, dynamic>>> getApplicationsForDuty(String dutyId) async {
-    final db = FirebaseFirestore.instance;
+    final db = AppFirebase.firestore;
     final snap = await db
         .collection('duties')
         .doc(dutyId)
@@ -94,7 +95,7 @@ class HospitalRepository {
   }
 
   static Future<Map<String, dynamic>?> getOrganization(String orgId) async {
-    final doc = await FirebaseFirestore.instance.collection('organizations').doc(orgId).get();
+    final doc = await AppFirebase.firestore.collection('organizations').doc(orgId).get();
     if (!doc.exists) return null;
     return {'organizationId': doc.id, ...doc.data()!};
   }
@@ -108,7 +109,7 @@ class HospitalRepository {
   }
 
   static Stream<List<Map<String, dynamic>>> watchOrgReviews(String orgId) {
-    return FirebaseFirestore.instance
+    return AppFirebase.firestore
         .collection('feedback')
         .where('targetId', isEqualTo: orgId)
         .where('targetType', isEqualTo: 'organization')

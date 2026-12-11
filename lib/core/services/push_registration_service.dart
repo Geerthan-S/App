@@ -5,6 +5,7 @@
 // last outcome is exposed through [status] so the UI can show and retry a
 // failed registration instead of silently losing notifications.
 
+import '../firebase/app_firebase.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -27,11 +28,11 @@ class PushRegistrationService {
 
   /// Registers on every sign-in and whenever FCM rotates the token.
   static void start() {
-    _authSub ??= FirebaseAuth.instance.authStateChanges().listen((user) {
+    _authSub ??= AppFirebase.auth.authStateChanges().listen((user) {
       if (user != null) unawaited(register());
     });
     _refreshSub ??= FirebaseMessaging.instance.onTokenRefresh.listen((token) {
-      if (FirebaseAuth.instance.currentUser != null) unawaited(register(token: token));
+      if (AppFirebase.auth.currentUser != null) unawaited(register(token: token));
     });
   }
 

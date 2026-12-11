@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 import 'app_spacing.dart';
+import 'app_style.dart';
 
 /// Primary call-to-action. Solid ink (theme accent), 52px tall, 14px radius.
 class AppButton extends StatelessWidget {
@@ -63,22 +64,33 @@ class AppButton extends StatelessWidget {
       ],
     );
 
+    final style = context.appStyle;
+    final gradient = backgroundColor == null && enabled ? style.buttonGradient : null;
+    final shape = BorderRadius.circular(style.buttonRadius);
     return SizedBox(
       width: isFullWidth ? double.infinity : null,
       height: 52,
-      child: ElevatedButton(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: shape,
+          gradient: gradient == null ? null : LinearGradient(colors: gradient),
+          boxShadow: gradient == null
+              ? null
+              : [BoxShadow(color: gradient.first.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 6))],
+        ),
+        child: ElevatedButton(
         style: ElevatedButton.styleFrom(
-          backgroundColor: bg,
+          backgroundColor: gradient == null ? bg : Colors.transparent,
+          shadowColor: Colors.transparent,
           foregroundColor: onBg,
           disabledBackgroundColor: isLoading ? bg : colors.surfaceElevated,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: shape),
           elevation: 0,
         ),
         onPressed: isLoading ? null : onPressed,
         child: buttonContent,
+        ),
       ),
     );
   }
@@ -116,7 +128,7 @@ class AppSecondaryButton extends StatelessWidget {
           backgroundColor: colors.surface,
           side: BorderSide(color: colors.border),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            borderRadius: BorderRadius.circular(context.appStyle.buttonRadius),
           ),
         ),
         onPressed: isLoading ? null : onPressed,

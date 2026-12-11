@@ -1,14 +1,14 @@
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import '../../../core/config/backend_config.dart';
 
 class DoctorRepository {
-  static final _db = FirebaseFirestore.instance;
+  static final _db = AppFirebase.firestore;
   static final _functions = BackendConfig.functions;
   static final _dateFmt = DateFormat('d MMM');
 
-  static String? get _uid => FirebaseAuth.instance.currentUser?.uid;
+  static String? get _uid => AppFirebase.auth.currentUser?.uid;
 
   static Stream<Map<String, dynamic>?> watchProfile() {
     final uid = _uid;

@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import '../design_system/app_colors.dart';
 import '../design_system/app_spacing.dart';
 import '../design_system/app_typography.dart';
+import '../design_system/app_style.dart';
 
 class NavDestination {
   final IconData icon;
@@ -53,7 +54,18 @@ class AppBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
+    final base = context.appColors;
+    final dark = context.appStyle.darkNavBar;
+    // The navy bar flips its own tokens: white pill on navy.
+    final colors = dark
+        ? base.copyWith(
+            surface: const Color(0xFF0B1E3F),
+            accent: Colors.white,
+            onAccent: const Color(0xFF0B1E3F),
+            textMuted: const Color(0xFF8EA0C2),
+            shadow: const Color(0x330B1E3F),
+          )
+        : base;
     final double bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Padding(
@@ -68,7 +80,7 @@ class AppBottomNavBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: colors.surface,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(context.appStyle.buttonRadius >= 999 ? 32 : 22),
           boxShadow: AppShadows.soft(colors),
         ),
         child: Row(
@@ -105,7 +117,9 @@ class AppBottomNavBar extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: isActive ? 14 : 0),
             decoration: BoxDecoration(
               color: isActive ? colors.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              borderRadius: BorderRadius.circular(
+                AppSpacing.radiusMd,
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

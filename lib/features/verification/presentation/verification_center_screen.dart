@@ -3,10 +3,10 @@
  * Hybrid Verification Architecture & Official Council Match Interface
  */
 
+import '../../../core/firebase/app_firebase.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
@@ -91,7 +91,7 @@ class _VerificationCenterScreenState
     try {
       final caseId = await _repo.currentDoctorCaseId();
       if (!mounted) return;
-      _caseSubscription = FirebaseFirestore.instance
+      _caseSubscription = AppFirebase.firestore
           .collection('verificationCases')
           .doc(caseId)
           .snapshots()
@@ -116,9 +116,9 @@ class _VerificationCenterScreenState
               if (mounted) setState(() => _caseStatus = 'unavailable');
             },
           );
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final uid = AppFirebase.auth.currentUser?.uid;
       if (uid != null) {
-        _evidenceSubscription = FirebaseFirestore.instance
+        _evidenceSubscription = AppFirebase.firestore
             .collection('verificationDocuments')
             .where('uploadedBy', isEqualTo: uid)
             .limit(50)
@@ -157,7 +157,7 @@ class _VerificationCenterScreenState
       setState(() => _rejectedCase = null);
       return;
     }
-    _rejectedSubscription = FirebaseFirestore.instance
+    _rejectedSubscription = AppFirebase.firestore
         .collection('verificationCases')
         .doc(caseId)
         .snapshots()
@@ -326,7 +326,7 @@ class _VerificationCenterScreenState
   Future<void> _uploadEvidenceDocument() async {
     setState(() => _isUploading = true);
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final uid = AppFirebase.auth.currentUser?.uid;
       if (uid == null) throw StateError('Sign in first.');
       final uploaded = await _repo.pickAndUploadEvidence(
         caseId: await _repo.currentDoctorCaseId(),

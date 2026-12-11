@@ -1,10 +1,11 @@
+import '../../../core/firebase/app_firebase.dart';
 import '../../business/presentation/hospital_shifts_section.dart';
 import '../../business/presentation/last_minute_button.dart';
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import '../../../core/widgets/workspace_hero.dart';
 import '../../doctor_profile/presentation/review_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -356,92 +357,98 @@ class _HospitalDashboardScreenState
     final solo = _selectedOrg?['organizationType'] == 'solo_practice';
     return Scaffold(
       backgroundColor: colors.bg,
-      body: SafeArea(
-        bottom: false,
+      body: WorkspaceCanvas(
         child: SingleChildScrollView(
-          padding: AppSpacing.paddingScreen.copyWith(top: 12, bottom: AppSpacing.navBarClearance),
+          padding: const EdgeInsets.only(bottom: AppSpacing.navBarClearance),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Same header language as the doctor home: avatar, round actions, live headline.
-              Row(
-                children: [
-                  Semantics(
-                    button: true,
-                    label: 'Hospital profile',
-                    child: GestureDetector(
-                      onTap: () async {
-                        await context.push('/hospital-profile');
-                        if (mounted) _loadOrgs();
-                      },
-                      child: InitialsAvatar(name: _selectedOrgName, size: 44),
-                    ),
-                  ),
-                  const Spacer(),
-                  CircleIconButton(
-                    icon: Icons.translate_outlined,
-                    tooltip: 'Language',
-                    onPressed: () => LanguageSelectorDialog.show(context),
-                  ),
-                  const SizedBox(width: 8),
-                  const ChatButton(),
-                  const SizedBox(width: 8),
-                  const NotificationBell(),
-                ],
-              ),
-              const SizedBox(height: 20),
-              if (_organizations.length > 1)
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedOrgId,
-                  decoration: const InputDecoration(labelText: 'Organization'),
-                  items: _organizations
-                      .map(
-                        (o) => DropdownMenuItem<String>(
-                          value: o['organizationId'] as String,
-                          child: Text(o['displayName'] as String? ?? o['legalName'] as String? ?? ''),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) => setState(() {
-                    _selectedOrgId = v;
-                    final org = _organizations.firstWhere((o) => o['organizationId'] == v, orElse: () => {});
-                    _selectedOrgName = org['displayName'] as String? ?? org['legalName'] as String? ?? '';
-                    _publishSelection();
-                  }),
-                )
-              else
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        _selectedOrgName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyMedium(colors.textSecondary).copyWith(fontSize: 14),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    if (verified) const VerifiedMark(),
-                  ],
-                ),
-              const SizedBox(height: 4),
               StreamBuilder<List<Map<String, dynamic>>>(
                 stream: HospitalRepository.watchOrgDuties(_selectedOrgId!),
                 builder: (context, snap) {
                   final duties = snap.data ?? const [];
                   final open = duties.fold<int>(0, (n, d) => n + ((d['remainingHeadcount'] as num?)?.toInt() ?? 0));
-                  return Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: '${duties.length} ${duties.length == 1 ? 'duty' : 'duties'} posted\n'),
-                      TextSpan(
-                        text: open == 0 ? 'All positions filled' : '$open ${open == 1 ? 'position' : 'positions'} open',
-                        style: TextStyle(color: colors.textMuted),
-                      ),
-                    ]),
-                    style: AppTypography.display(colors.textPrimary),
+                  final filled = duties.fold<int>(
+                    0,
+                    (n, d) => n + (((d['headcount'] as num?)?.toInt() ?? 0) - ((d['remainingHeadcount'] as num?)?.toInt() ?? 0)),
+                  );
+                  return WorkspaceHero(
+                    // Same header language as the doctor home: avatar, round actions, live headline.
+                    topRow: Row(
+                      children: [
+                        Semantics(
+                          button: true,
+                          label: 'Hospital profile',
+                          child: GestureDetector(
+                            onTap: () async {
+                              await context.push('/hospital-profile');
+                              if (mounted) _loadOrgs();
+                            },
+                            child: InitialsAvatar(name: _selectedOrgName, size: 44),
+                          ),
+                        ),
+                        const Spacer(),
+                        CircleIconButton(
+                          icon: Icons.translate_outlined,
+                          tooltip: 'Language',
+                          onPressed: () => LanguageSelectorDialog.show(context),
+                        ),
+                        const SizedBox(width: 8),
+                        const ChatButton(),
+                        const SizedBox(width: 8),
+                        const NotificationBell(),
+                      ],
+                    ),
+                    eyebrow: _organizations.length > 1
+                        ? DropdownButtonFormField<String>(
+                            initialValue: _selectedOrgId,
+                            decoration: const InputDecoration(labelText: 'Organization'),
+                            items: _organizations
+                                .map(
+                                  (o) => DropdownMenuItem<String>(
+                                    value: o['organizationId'] as String,
+                                    child: Text(o['displayName'] as String? ?? o['legalName'] as String? ?? ''),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) => setState(() {
+                              _selectedOrgId = v;
+                              final org = _organizations.firstWhere((o) => o['organizationId'] == v, orElse: () => {});
+                              _selectedOrgName = org['displayName'] as String? ?? org['legalName'] as String? ?? '';
+                              _publishSelection();
+                            }),
+                          )
+                        : Builder(
+                            builder: (context) => Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _selectedOrgName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.bodyMedium(context.appColors.textSecondary).copyWith(fontSize: 14),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                if (verified) const VerifiedMark(),
+                              ],
+                            ),
+                          ),
+                    headline: '${duties.length} ${duties.length == 1 ? 'duty' : 'duties'} posted',
+                    subline: open == 0 ? 'All positions filled' : '$open ${open == 1 ? 'position' : 'positions'} open',
+                    stats: [
+                      HeroStat('$open', 'Open slots'),
+                      HeroStat('$filled', 'Filled'),
+                      HeroStat('${duties.length}', 'Posted'),
+                    ],
                   );
                 },
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               if (!verified)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -489,6 +496,8 @@ class _HospitalDashboardScreenState
                   }
                   return ListView.separated(
                     shrinkWrap: true,
+                    // A nested list must not add the status-bar inset again.
+                    padding: EdgeInsets.zero,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: duties.length,
                     separatorBuilder: (_, __) =>
@@ -608,6 +617,8 @@ class _HospitalDashboardScreenState
                   }
                   return ListView.separated(
                     shrinkWrap: true,
+                    // A nested list must not add the status-bar inset again.
+                    padding: EdgeInsets.zero,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: completed.length,
                     separatorBuilder: (_, __) =>
@@ -666,6 +677,9 @@ class _HospitalDashboardScreenState
                 },
               ),
               const SizedBox(height: AppSpacing.lg),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -686,7 +700,7 @@ class _VerificationCallout extends StatelessWidget {
     final colors = context.appColors;
     final stream = caseId == null
         ? Stream<String>.value('draft')
-        : FirebaseFirestore.instance.collection('verificationCases').doc(caseId).snapshots()
+        : AppFirebase.firestore.collection('verificationCases').doc(caseId).snapshots()
             .map((d) => d.data()?['status'] as String? ?? 'draft');
     return StreamBuilder<String>(
       stream: stream,

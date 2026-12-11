@@ -1,7 +1,6 @@
+import '../../../core/firebase/app_firebase.dart';
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/design_system/app_colors.dart';
@@ -76,7 +75,7 @@ class _NotificationCard extends StatelessWidget {
     final conversationId = notification['conversationId'] as String?;
     if (conversationId != null && conversationId.isNotEmpty) {
       // Doctor threads end with the doctor's uid; anything else is a hospital thread.
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final uid = AppFirebase.auth.currentUser?.uid;
       final side = uid != null && conversationId.endsWith('__$uid') ? 'doctor' : 'organization';
       unawaited(context.push('/chat', extra: {'conversationId': conversationId, 'side': side, 'title': notification['title'] ?? 'Chat'}));
       return;
@@ -90,7 +89,7 @@ class _NotificationCard extends StatelessWidget {
     final dutyId = notification['dutyId'] as String?;
     if (dutyId != null && dutyId.isNotEmpty) {
       try {
-        final doc = await FirebaseFirestore.instance
+        final doc = await AppFirebase.firestore
             .collection('duties')
             .doc(dutyId)
             .get();

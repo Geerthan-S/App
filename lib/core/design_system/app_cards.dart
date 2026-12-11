@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_spacing.dart';
+import 'app_style.dart';
 
 class AppCard extends StatelessWidget {
   final Widget child;
@@ -35,14 +36,23 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final radius = BorderRadius.circular(AppSpacing.radiusLg);
+    final style = context.appStyle;
+    final radius = BorderRadius.circular(style.cardRadius);
 
     final Widget content = DecoratedBox(
       decoration: BoxDecoration(
         color: color ?? colors.surface,
         borderRadius: radius,
-        border: borderColor != null ? Border.all(color: borderColor!) : null,
-        boxShadow: elevated ? AppShadows.soft(colors) : null,
+        border: borderColor != null
+            ? Border.all(color: borderColor!)
+            : style.cardBorder
+            ? Border.all(color: colors.border)
+            : null,
+        boxShadow: elevated
+            ? AppShadows.soft(colors)
+            : style.cardShadow
+            ? AppShadows.card(colors)
+            : null,
       ),
       child: Material(
         type: MaterialType.transparency,

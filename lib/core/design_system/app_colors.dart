@@ -97,6 +97,57 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     shadow: Color(0x0F0B1E3F),
   );
 
+  /// Option 1, Clinical Clean: near-white canvas, crisp hairlines.
+  static const lightClinical = AppColorsExtension(
+    bg: Color(0xFFF7F9FC),
+    surface: Colors.white,
+    surfaceElevated: Color(0xFFEEF2F8),
+    border: Color(0xFFE3E8F0),
+    textPrimary: Color(0xFF0B1E3F),
+    textSecondary: Color(0xFF536079),
+    textMuted: Color(0xFF7D869A),
+    accent: AppColors.royal,
+    onAccent: Colors.white,
+    accentSoft: Color(0xFFE8F0FF),
+    highlight: Color(0xFFE8F0FF),
+    onHighlight: AppColors.ink,
+    shadow: Color(0x0A0B1E3F),
+  );
+
+  /// Option 2, Midnight Navy: cool grey canvas under a navy header.
+  static const lightMidnight = AppColorsExtension(
+    bg: Color(0xFFF1F4F9),
+    surface: Colors.white,
+    surfaceElevated: Color(0xFFE7ECF5),
+    border: Color(0xFFDCE3EE),
+    textPrimary: Color(0xFF0B1E3F),
+    textSecondary: Color(0xFF55617A),
+    textMuted: Color(0xFF7D869A),
+    accent: AppColors.royal,
+    onAccent: Colors.white,
+    accentSoft: Color(0xFFE0EDFF),
+    highlight: Color(0xFFE0EDFF),
+    onHighlight: AppColors.ink,
+    shadow: Color(0x140B1E3F),
+  );
+
+  /// Option 3, Sky Gradient: pale sky canvas, airy shadows.
+  static const lightSky = AppColorsExtension(
+    bg: Color(0xFFF2F7FF),
+    surface: Colors.white,
+    surfaceElevated: Color(0xFFEAF2FF),
+    border: Color(0xFFDCE8FA),
+    textPrimary: Color(0xFF0B1E3F),
+    textSecondary: Color(0xFF52607A),
+    textMuted: Color(0xFF7B88A1),
+    accent: AppColors.royal,
+    onAccent: Colors.white,
+    accentSoft: Color(0xFFE3EEFF),
+    highlight: Color(0xFFDDF3FF),
+    onHighlight: AppColors.ink,
+    shadow: Color(0x1A2563EB),
+  );
+
   static const dark = AppColorsExtension(
     bg: AppColors.bgDark,
     surface: AppColors.surfaceDark,

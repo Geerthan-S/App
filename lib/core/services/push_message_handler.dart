@@ -2,9 +2,9 @@
 // tapped. Android shows nothing by itself for a push to an open app, so an SOS
 // opens a dialog here and other urgent messages show a banner.
 
+import '../firebase/app_firebase.dart';
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -59,7 +59,7 @@ class PushMessageHandler {
   }
 
   static void _open(RemoteMessage message) {
-    if (FirebaseAuth.instance.currentUser == null) return;
+    if (AppFirebase.auth.currentUser == null) return;
     final target = routeForPush(message.data, title: message.notification?.title);
     appRouter.push(target.path, extra: target.extra);
   }

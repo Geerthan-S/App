@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../firebase/app_firebase.dart';
 import '../constants/app_constants.dart';
 
 /// Server-owned onboarding state used by the router. Consent is recorded only
@@ -11,7 +11,7 @@ class OnboardingGate {
 
   static Future<bool> hasCurrentConsent(String uid) async {
     if (_consentedUid == uid) return true;
-    final user = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+    final user = await AppFirebase.firestore.collection('users').doc(uid).get();
     final consented = user.data()?['consentVersion'] == AppConstants.currentConsentVersion;
     if (consented) _consentedUid = uid;
     return consented;
@@ -25,7 +25,7 @@ class OnboardingGate {
   /// Where a signed-in, consented user starts: hospital staff on the hospital
   /// dashboard, doctors on Home, and anyone without a role on role selection.
   static Future<String> landingFor(String uid) async {
-    final db = FirebaseFirestore.instance;
+    final db = AppFirebase.firestore;
     final results = await Future.wait([
       db.collection('users').doc(uid).get(),
       db.collection('doctors').doc(uid).get(),

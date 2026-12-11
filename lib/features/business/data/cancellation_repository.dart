@@ -1,7 +1,7 @@
 // Cancelling a confirmed booking: either side asks, the other agrees or
 // declines, and meDiAC staff decide when they do not agree.
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/firebase/app_firebase.dart';
 import '../../../core/config/backend_config.dart';
 
 enum BookingSide { doctor, poster }
@@ -12,7 +12,7 @@ class CancellationRepository {
     return Map<String, dynamic>.from(result.data);
   }
 
-  static Stream<Map<String, dynamic>?> watchRequest(String requestId) => FirebaseFirestore.instance
+  static Stream<Map<String, dynamic>?> watchRequest(String requestId) => AppFirebase.firestore
       .collection('cancellationRequests')
       .doc(requestId)
       .snapshots()

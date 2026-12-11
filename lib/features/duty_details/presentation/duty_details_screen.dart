@@ -1,3 +1,4 @@
+import '../../../core/firebase/app_firebase.dart';
 import 'dart:async';
 
 /**
@@ -7,9 +8,7 @@ import 'dart:async';
  * server-side duplicate prevention.
  */
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,11 +71,11 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
 
   /// A duty the doctor already applied to shows its state, not "Apply".
   Future<void> _checkApplied() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppFirebase.auth.currentUser?.uid;
     final dutyId = widget.duty['dutyId'] as String?;
     if (uid == null || dutyId == null || dutyId.isEmpty) return;
     try {
-      final app = await FirebaseFirestore.instance.collection('duties').doc(dutyId).collection('applications').doc(uid).get();
+      final app = await AppFirebase.firestore.collection('duties').doc(dutyId).collection('applications').doc(uid).get();
       if (mounted && app.exists) setState(() => _hasApplied = true);
     } catch (_) {
       // Unknown: keep the Apply action; the server refuses duplicates anyway.

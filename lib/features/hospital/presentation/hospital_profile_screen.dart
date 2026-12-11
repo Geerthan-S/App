@@ -4,11 +4,11 @@
 //   3. Submit for review, then follow the decision live.
 // An approved hospital can post duties from the dashboard.
 
+import '../../../core/firebase/app_firebase.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -130,7 +130,7 @@ class _HospitalProfileScreenState extends State<HospitalProfileScreen> {
 
   Future<void> _uploadLicense() async {
     final orgId = _selectedId;
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppFirebase.auth.currentUser?.uid;
     if (orgId == null || uid == null) return;
     final chosen = await FilePicker.platform.pickFiles(
       type: FileType.custom, allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'], withData: true,
@@ -457,7 +457,7 @@ class _Steps extends StatelessWidget {
     final canManage = ['owner', 'admin'].contains(org['memberRole']);
     final caseStream = caseId == null
         ? Stream<DocumentSnapshot<Map<String, dynamic>>?>.value(null)
-        : FirebaseFirestore.instance.collection('verificationCases').doc(caseId).snapshots();
+        : AppFirebase.firestore.collection('verificationCases').doc(caseId).snapshots();
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>?>(
       stream: caseStream,
       builder: (context, snap) {
@@ -528,7 +528,7 @@ class _Steps extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance.collection('organizations').doc(orgId).collection('facilities').snapshots(),
+            stream: AppFirebase.firestore.collection('organizations').doc(orgId).collection('facilities').snapshots(),
             builder: (context, snapshot) {
               if (snapshot.hasError) return Text('Facilities unavailable.', style: AppTypography.bodySmall(colors.textMuted));
               if (!snapshot.hasData) return const LinearProgressIndicator(minHeight: 2);
@@ -602,10 +602,10 @@ class _EvidenceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppFirebase.auth.currentUser?.uid;
     final stream = caseId == null || uid == null
         ? Stream<int>.value(0)
-        : FirebaseFirestore.instance
+        : AppFirebase.firestore
             .collection('verificationDocuments')
             .where('uploadedBy', isEqualTo: uid)
             .limit(50)

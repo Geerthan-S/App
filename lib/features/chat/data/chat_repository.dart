@@ -1,8 +1,8 @@
 // Doctor ↔ hospital chat. Threads and messages are read live from Firestore
 // (rules allow only the two sides); every write goes through a callable.
 
+import '../../../core/firebase/app_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/config/backend_config.dart';
 
 /// Which side of a thread the viewer is on.
@@ -103,7 +103,7 @@ class ChatMessage {
 }
 
 class ChatRepository {
-  static final _db = FirebaseFirestore.instance;
+  static final _db = AppFirebase.firestore;
 
   static Future<Map<String, dynamic>> _call(String name, Map<String, dynamic> data) async {
     final result = await BackendConfig.functions.httpsCallable(name).call<Map<String, dynamic>>(data);
@@ -112,7 +112,7 @@ class ChatRepository {
 
   /// Threads where the signed-in user is the doctor.
   static Stream<List<ChatThread>> watchDoctorThreads() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = AppFirebase.auth.currentUser?.uid;
     if (uid == null) return const Stream.empty();
     return _db
         .collection('conversations')

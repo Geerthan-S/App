@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/workspace_hero.dart';
 import 'package:go_router/go_router.dart';
 import '../../chat/presentation/chats_screen.dart' show ChatButton;
 import 'package:intl/intl.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
+import '../../../core/design_system/app_style.dart';
 import '../../../core/widgets/duty_row.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/ui_kit.dart';
@@ -39,8 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       backgroundColor: colors.bg,
-      body: SafeArea(
-        bottom: false,
+      body: WorkspaceCanvas(
         child: StreamBuilder<List<Map<String, dynamic>>>(
           stream: _dutiesStream,
           builder: (context, snap) {
@@ -65,83 +66,65 @@ class _HomeScreenState extends State<HomeScreen> {
 
             return CustomScrollView(
               slivers: [
-                // Avatar + notifications
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(gutter, 12, gutter, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: StreamBuilder<Map<String, dynamic>?>(
-                      stream: _profileStream,
-                      builder: (context, profileSnap) {
-                        final name =
-                            profileSnap.data?['fullName'] as String? ?? '';
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                // Avatar, actions and the live summary, drawn in the current look.
+                SliverToBoxAdapter(
+                  child: StreamBuilder<Map<String, dynamic>?>(
+                    stream: _profileStream,
+                    builder: (context, profileSnap) {
+                      final name =
+                          profileSnap.data?['fullName'] as String? ?? '';
+                      return WorkspaceHero(
+                        topRow: Row(
                           children: [
-                            Row(
-                              children: [
-                                Semantics(
-                                  button: true,
-                                  label: 'Profile',
-                                  child: GestureDetector(
-                                    onTap: () => context.go('/profile'),
-                                    child: InitialsAvatar(name: name, size: 44),
-                                  ),
-                                ),
-                                const Spacer(),
-                                const ChatButton(),
-                                const SizedBox(width: 8),
-                                const NotificationBell(),
-                              ],
+                            Semantics(
+                              button: true,
+                              label: 'Profile',
+                              child: GestureDetector(
+                                onTap: () => context.go('/profile'),
+                                child: InitialsAvatar(name: name, size: 44),
+                              ),
                             ),
-                            const SizedBox(height: 20),
-                            Text(
-                              name.isEmpty
-                                  ? _greeting()
-                                  : '${_greeting()}, $name',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodyMedium(
-                                colors.textSecondary,
-                              ).copyWith(fontSize: 14),
-                            ),
+                            const Spacer(),
+                            const ChatButton(),
+                            const SizedBox(width: 8),
+                            const NotificationBell(),
                           ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-
-                // Headline built from live counts
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(gutter, 4, gutter, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Text.rich(
-                      TextSpan(
-                        children: loading
-                            ? [const TextSpan(text: 'Finding open duties…')]
+                        ),
+                        eyebrow: Builder(
+                          builder: (context) => Text(
+                            name.isEmpty
+                                ? _greeting()
+                                : '${_greeting()}, $name',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodyMedium(
+                              context.appColors.textSecondary,
+                            ).copyWith(fontSize: 14),
+                          ),
+                        ),
+                        headline: loading
+                            ? 'Finding open duties…'
                             : duties.isEmpty
-                            ? [
-                                const TextSpan(text: 'No open duties\n'),
-                                TextSpan(
-                                  text: 'right now',
-                                  style: TextStyle(color: colors.textMuted),
-                                ),
-                              ]
+                            ? 'No open duties'
+                            : '${duties.length} ${duties.length == 1 ? 'duty' : 'duties'} open',
+                        subline: loading
+                            ? null
+                            : duties.isEmpty
+                            ? 'right now'
+                            : '$openSlots ${openSlots == 1 ? 'position' : 'positions'}'
+                                  ' · ${specialties.length} ${specialties.length == 1 ? 'specialty' : 'specialties'}',
+                        stats: loading || duties.isEmpty
+                            ? const []
                             : [
-                                TextSpan(
-                                  text:
-                                      '${duties.length} ${duties.length == 1 ? 'duty' : 'duties'} open\n',
-                                ),
-                                TextSpan(
-                                  text:
-                                      '$openSlots ${openSlots == 1 ? 'position' : 'positions'}'
-                                      ' · ${specialties.length} ${specialties.length == 1 ? 'specialty' : 'specialties'}',
-                                  style: TextStyle(color: colors.textMuted),
+                                HeroStat('${duties.length}', 'Open duties'),
+                                HeroStat('$openSlots', 'Positions'),
+                                HeroStat(
+                                  '${specialties.length}',
+                                  'Specialties',
                                 ),
                               ],
-                      ),
-                      style: AppTypography.display(colors.textPrimary),
-                    ),
+                      );
+                    },
                   ),
                 ),
 
@@ -326,96 +309,109 @@ class _HeroCard extends StatelessWidget {
       color: dark ? colors.surfaceElevated : AppColors.ink,
       borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.go('/messages'),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: isOffer
-                          ? HighlightTag(_expiryLabel())
-                          : Text(
-                              isLive ? 'Shift in progress' : 'Next shift',
-                              style: AppTypography.labelBold(fgMuted),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  if (start != null)
-                    Text(
-                      DateFormat('d MMM').format(start),
-                      style: AppTypography.bodySmall(
-                        fgMuted,
-                      ).copyWith(fontSize: 13),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                assignment['facilityName'] as String? ?? '—',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.headingLarge(fg).copyWith(fontSize: 20),
-              ),
-              if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySmall(
-                    fgMuted,
-                  ).copyWith(fontSize: 13),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Divider(height: 1, color: fg.withValues(alpha: 0.12)),
-              const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _HeroFact(
-                    label: 'Pay',
-                    value: formatInr(assignment['amount']),
-                  ),
-                  const SizedBox(width: 24),
-                  if (start != null)
-                    Flexible(
-                      child: _HeroFact(
-                        label: 'Starts',
-                        value: formatTime(start),
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: !dark && context.appStyle.hero == HeroKind.gradientBand
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF0A1A38), Color(0xFF1B3A7A)],
+                )
+              : null,
+        ),
+        child: InkWell(
+          onTap: () => context.go('/messages'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: isOffer
+                            ? HighlightTag(_expiryLabel())
+                            : Text(
+                                isLive ? 'Shift in progress' : 'Next shift',
+                                style: AppTypography.labelBold(fgMuted),
+                              ),
                       ),
                     ),
-                  const Spacer(),
-                  Material(
-                    color: colors.accent,
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-                    child: InkWell(
+                    const SizedBox(width: AppSpacing.sm),
+                    if (start != null)
+                      Text(
+                        DateFormat('d MMM').format(start),
+                        style: AppTypography.bodySmall(
+                          fgMuted,
+                        ).copyWith(fontSize: 13),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  assignment['facilityName'] as String? ?? '—',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.headingLarge(fg).copyWith(fontSize: 20),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySmall(
+                      fgMuted,
+                    ).copyWith(fontSize: 13),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Divider(height: 1, color: fg.withValues(alpha: 0.12)),
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _HeroFact(
+                      label: 'Pay',
+                      value: formatInr(assignment['amount']),
+                    ),
+                    const SizedBox(width: 24),
+                    if (start != null)
+                      Flexible(
+                        child: _HeroFact(
+                          label: 'Starts',
+                          value: formatTime(start),
+                        ),
+                      ),
+                    const Spacer(),
+                    Material(
+                      color: colors.accent,
                       borderRadius: BorderRadius.circular(
                         AppSpacing.radiusPill,
                       ),
-                      onTap: () => context.go('/messages'),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.radiusPill,
                         ),
-                        child: Text(
-                          isOffer ? 'Review offer' : 'View duty',
-                          style: AppTypography.labelBold(colors.onAccent),
+                        onTap: () => context.go('/messages'),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            isOffer ? 'Review offer' : 'View duty',
+                            style: AppTypography.labelBold(colors.onAccent),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -431,7 +427,8 @@ class _HeroFact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const fg = AppColors.textDarkPrimary; // The hero card is navy in both themes.
+    const fg =
+        AppColors.textDarkPrimary; // The hero card is navy in both themes.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

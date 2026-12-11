@@ -1,9 +1,8 @@
 // SOS: trigger, live location while an incident is open, and emergency contacts.
 
+import '../../../core/firebase/app_firebase.dart';
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import '../../../core/config/backend_config.dart';
 import '../../../core/services/device_location.dart';
@@ -28,14 +27,14 @@ class EmergencyContact {
 }
 
 class SosRepository {
-  static final _db = FirebaseFirestore.instance;
+  static final _db = AppFirebase.firestore;
 
   static Future<Map<String, dynamic>> _call(String name, Map<String, dynamic> data) async {
     final result = await BackendConfig.functions.httpsCallable(name).call<Map<String, dynamic>>(data);
     return Map<String, dynamic>.from(result.data);
   }
 
-  static String? get _uid => FirebaseAuth.instance.currentUser?.uid;
+  static String? get _uid => AppFirebase.auth.currentUser?.uid;
 
   static Stream<List<EmergencyContact>> watchContacts() {
     final uid = _uid;
