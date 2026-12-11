@@ -73,13 +73,13 @@ describeWithEmulator('business modules', () => {
       expect(issued.code).toMatch(/^HFATT1:/);
 
       const scan = await call<{ discrepancies: string[]; withinRadius: boolean }>(scanAttendanceCode, 'doc1', {
-        code: issued.code, location: { latitude: 13.0606, longitude: 80.2497, accuracyMeters: 12 },
+        code: issued.code, location: { ...HOSPITAL, accuracyMeters: 5 },
       });
       expect(scan).toMatchObject({ withinRadius: true, discrepancies: [] });
       expect((await db().doc('assignments/a1').get()).data()!.status).toBe('in_progress');
       const attendance = (await db().doc('attendance/a1').get()).data()!;
       expect(attendance.needsAcknowledgement).toBe(false);
-      expect(attendance.checkIn.distanceMeters).toBeLessThan(50);
+      expect(attendance.checkIn.distanceMeters).toBeLessThanOrEqual(10);
 
       await expectDomainError(call(scanAttendanceCode, 'doc1', { code: issued.code, location: HOSPITAL }), 'ATTENDANCE_CODE_INVALID');
     });
@@ -97,16 +97,35 @@ describeWithEmulator('business modules', () => {
       await expectDomainError(call(issueAttendanceCode, 'staff1', { assignmentId: 'a1', kind: 'check_in' }), 'INVALID_STATE_TRANSITION');
     });
 
-    test('late, distant check-in and early check-out are recorded and need acknowledgement', async () => {
+    test('the duty starts only on site: away, without location or with a mock location it is refused', async () => {
+      await seedAssignment('a1', 'confirmed', 10 * 60000);
+      const inCode = await call<{ code: string }>(issueAttendanceCode, 'staff1', { assignmentId: 'a1', kind: 'check_in' });
+      // About 25 m away: outside the 10 m default.
+      await expectDomainError(call(scanAttendanceCode, 'doc1', { code: inCode.code, location: { latitude: 13.0606, longitude: 80.2497 } }), 'NOT_ON_SITE');
+      await expectDomainError(call(scanAttendanceCode, 'doc1', { code: inCode.code }), 'NOT_ON_SITE');
+      await expectDomainError(call(scanAttendanceCode, 'doc1', { code: inCode.code, location: { ...HOSPITAL, isMocked: true } }), 'NOT_ON_SITE');
+      expect((await db().doc('assignments/a1').get()).data()!.status).toBe('confirmed');
+      expect((await db().doc('attendance/a1').get()).exists).toBe(false);
+      // The refused code still works once the doctor is on site.
+      await call(scanAttendanceCode, 'doc1', { code: inCode.code, location: HOSPITAL });
+      expect((await db().doc('assignments/a1').get()).data()!.status).toBe('in_progress');
+    });
+
+    test('a branch without a map pin cannot start a duty', async () => {
+      await db().doc('organizations/o1/facilities/f1').set({ name: 'Main' });
+      await seedAssignment('a1', 'confirmed', 10 * 60000);
+      const inCode = await call<{ code: string }>(issueAttendanceCode, 'staff1', { assignmentId: 'a1', kind: 'check_in' });
+      await expectDomainError(call(scanAttendanceCode, 'doc1', { code: inCode.code, location: HOSPITAL }), 'NOT_ON_SITE');
+    });
+
+    test('a late check-in and an early check-out are recorded and need acknowledgement', async () => {
       await seedAssignment('a1', 'confirmed', -40 * 60000);
       const inCode = await call<{ code: string }>(issueAttendanceCode, 'staff1', { assignmentId: 'a1', kind: 'check_in' });
-      const scan = await call<{ discrepancies: string[] }>(scanAttendanceCode, 'doc1', {
-        code: inCode.code, location: { latitude: 13.08, longitude: 80.2496 },
-      });
-      expect(scan.discrepancies).toEqual(['LATE_CHECK_IN', 'OUTSIDE_RADIUS']);
+      const scan = await call<{ discrepancies: string[] }>(scanAttendanceCode, 'doc1', { code: inCode.code, location: HOSPITAL });
+      expect(scan.discrepancies).toEqual(['LATE_CHECK_IN']);
       let attendance = (await db().doc('attendance/a1').get()).data()!;
       expect(attendance.needsAcknowledgement).toBe(true);
-      expect(attendance.pendingDiscrepancies).toHaveLength(2);
+      expect(attendance.pendingDiscrepancies).toHaveLength(1);
       const alert = await db().collection('notificationOutbox').where('eventType', '==', 'attendance.flagged').get();
       expect(alert.docs[0].data().targetOrganizationId).toBe('o1');
 
@@ -154,6 +173,7 @@ describeWithEmulator('business modules', () => {
 
     test('a booking created already confirmed (last-minute) also gets an order', async () => {
       await flag('payments_enabled');
+      await db().doc('configuration/payment_policy').set({ platformFeeInr: 10 });
       const after = { status: 'confirmed', organizationId: 'o1', doctorId: 'doc1', dutyId: 'd1', termsSnapshot: { amount: 3000 } };
       await runTrigger(syncDutyBookingOrder, { params: { assignmentId: 'lm1' }, data: { before: { data: () => undefined }, after: { data: () => after } } });
       expect((await db().doc('paymentOrders/duty_lm1').get()).data()!.totalPaise).toBe(301180);
@@ -165,6 +185,7 @@ describeWithEmulator('business modules', () => {
       expect((await db().doc('paymentOrders/duty_a2').get()).exists).toBe(false);
 
       await flag('payments_enabled');
+      await db().doc('configuration/payment_policy').set({ platformFeeInr: 10 });
       await runTrigger(syncDutyBookingOrder, changeEvent('a2', { ...after, status: 'selected' }, after));
       await call(recordPaymentAction, 'admin1', { orderId: 'duty_a2', action: 'payment_received', reference: 'UPI1' }, staffToken());
       await runTrigger(syncDutyBookingOrder, changeEvent('a2', after, { ...after, status: 'cancelled' }));

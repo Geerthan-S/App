@@ -182,6 +182,7 @@ class _HospitalProfileScreenState extends State<HospitalProfileScreen> {
     final org = _selected;
     if (org == null) return;
     final data = await showModalBottomSheet<Map<String, Object>>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -301,7 +302,7 @@ class _SoloPracticeCard extends StatelessWidget {
         Text('Approved on your verified doctor registration. Doctors see that you posted as an individual doctor.',
             style: AppTypography.bodyMedium(colors.textSecondary).copyWith(fontSize: 14)),
         const SizedBox(height: AppSpacing.sm),
-        AppButton(label: 'Go to dashboard', icon: Icons.dashboard_outlined, onPressed: () => context.go('/hospital-dashboard')),
+        AppButton(label: 'Go to dashboard', icon: Icons.dashboard_outlined, onPressed: () => context.canPop() ? context.pop() : context.go('/hospital-dashboard')),
       ]),
     );
   }
@@ -385,6 +386,8 @@ class _DetailsFormState extends State<_DetailsForm> {
               DropdownMenuItem(value: 'hospital', child: Text('Hospital')),
               DropdownMenuItem(value: 'clinic', child: Text('Clinic')),
               DropdownMenuItem(value: 'nursing_home', child: Text('Nursing home')),
+              DropdownMenuItem(value: 'college', child: Text('Medical college')),
+              DropdownMenuItem(value: 'coaching_centre', child: Text('Coaching centre')),
             ],
             onChanged: (v) => setState(() => _type = v ?? _type),
           ),
@@ -477,7 +480,7 @@ class _Steps extends StatelessWidget {
               _StatusExplainer(status: status, reason: caseData?['decisionReason'] as String?),
               if (status == 'approved') ...[
                 const SizedBox(height: AppSpacing.sm),
-                AppButton(label: 'Go to dashboard', icon: Icons.dashboard_outlined, onPressed: () => context.go('/hospital-dashboard')),
+                AppButton(label: 'Go to dashboard', icon: Icons.dashboard_outlined, onPressed: () => context.canPop() ? context.pop() : context.go('/hospital-dashboard')),
               ],
             ]),
           ),

@@ -30,6 +30,12 @@ describeWithEmulator('chat, demo workspace and testing-mode approvals', () => {
   });
 
   describe('chat', () => {
+    /** One booking between City Care and doc1, starting this far from now and lasting 8 h. */
+    const book = (status: string, startOffsetMs: number) => db().doc('assignments/a1').set({
+      organizationId: 'o1', doctorId: 'doc1', dutyId: 'd1', status,
+      termsSnapshot: { startAt: isoIn(startOffsetMs), endAt: isoIn(startOffsetMs + 8 * HOUR) },
+    });
+
     beforeEach(async () => {
       await db().doc('organizations/o1').set({ displayName: 'City Care', verificationState: 'approved' });
       await db().doc('organizations/o1/members/staff1').set({ userId: 'staff1', role: 'recruiter', status: 'active' });
@@ -39,9 +45,12 @@ describeWithEmulator('chat, demo workspace and testing-mode approvals', () => {
       await consented('doc1', 'staff1', 'ops1', 'stranger');
     });
 
-    test('a doctor can open a thread only after applying', async () => {
-      await expectDomainError(call(startConversation, 'doc1', { dutyId: 'd1' }), 'PERMISSION_DENIED');
+    test('a doctor can open a thread only once a booking is agreed', async () => {
       await db().doc('duties/d1/applications/doc1').set({ doctorId: 'doc1', status: 'submitted' });
+      await expectDomainError(call(startConversation, 'doc1', { dutyId: 'd1' }), 'PERMISSION_DENIED');
+      await book('selected', 8 * HOUR);
+      await expectDomainError(call(startConversation, 'doc1', { dutyId: 'd1' }), 'PERMISSION_DENIED');
+      await book('confirmed', 8 * HOUR);
       const { conversationId } = await call<{ conversationId: string }>(startConversation, 'doc1', { dutyId: 'd1' });
       expect(conversationId).toBe('o1__doc1');
       const thread = (await db().doc(`conversations/${conversationId}`).get()).data();
@@ -51,7 +60,7 @@ describeWithEmulator('chat, demo workspace and testing-mode approvals', () => {
     });
 
     test('messages update unread counts both ways and notify the other side', async () => {
-      await db().doc('duties/d1/applications/doc1').set({ doctorId: 'doc1', status: 'submitted' });
+      await book('confirmed', 8 * HOUR);
       // Operations staff cannot start threads with applicants; recruiters can.
       await expectDomainError(call(startConversation, 'ops1', { dutyId: 'd1', doctorId: 'doc1' }), 'PERMISSION_DENIED');
       const { conversationId } = await call<{ conversationId: string }>(startConversation, 'staff1', { dutyId: 'd1', doctorId: 'doc1' });
@@ -75,8 +84,20 @@ describeWithEmulator('chat, demo workspace and testing-mode approvals', () => {
       expect(outbox.docs.some(d => d.data().targetOrganizationId === 'o1')).toBe(true);
     });
 
+    test('the thread closes a day after the shift ends, and on cancellation', async () => {
+      await book('completed', -40 * HOUR); // ended 32 h ago
+      await expectDomainError(call(startConversation, 'doc1', { dutyId: 'd1' }), 'PERMISSION_DENIED');
+      await book('completed', -20 * HOUR); // ended 12 h ago: still open
+      const { conversationId } = await call<{ conversationId: string }>(startConversation, 'doc1', { dutyId: 'd1' });
+      const openUntil = (await db().doc(`conversations/${conversationId}`).get()).data()!.openUntil;
+      expect(Date.parse(openUntil)).toBeGreaterThan(Date.now());
+      await call(sendChatMessage, 'doc1', { conversationId, text: 'Thanks for today' });
+      await book('cancelled', -20 * HOUR);
+      await expectDomainError(call(sendChatMessage, 'staff1', { conversationId, text: 'You too' }), 'PERMISSION_DENIED');
+    });
+
     test('outsiders cannot read receipts or send, and empty messages are refused', async () => {
-      await db().doc('duties/d1/applications/doc1').set({ doctorId: 'doc1', status: 'submitted' });
+      await book('confirmed', 8 * HOUR);
       const { conversationId } = await call<{ conversationId: string }>(startConversation, 'doc1', { dutyId: 'd1' });
       await expectDomainError(call(sendChatMessage, 'stranger', { conversationId, text: 'hi' }), 'PERMISSION_DENIED');
       await expectDomainError(call(markConversationRead, 'stranger', { conversationId }), 'PERMISSION_DENIED');

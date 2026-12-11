@@ -18,6 +18,7 @@ class SavedSearchesSheet extends StatefulWidget {
   /// Returns the specialty of a saved search the user chose to apply, or
   /// 'All' for one without a specialty.
   static Future<String?> show(BuildContext context, {String? specialty}) => showModalBottomSheet<String>(
+        useRootNavigator: true,
         context: context,
         isScrollControlled: true,
         showDragHandle: true,

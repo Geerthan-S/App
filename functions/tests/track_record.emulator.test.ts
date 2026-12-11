@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { adminDb, call, clearFirestore, CONSENT, describeWithEmulator, expectDomainError } from './helpers/emulator';
-import { getDoctorPublicProfile } from '../src/profiles/trackRecord';
+import { getDoctorPublicProfile, getProfileHistory, historyEntry, standingOf } from '../src/profiles/trackRecord';
 import { getHospitalProfile } from '../src/hospitals/hospitalFunctions';
 
 const db = adminDb;
@@ -63,5 +63,45 @@ describeWithEmulator('track record', () => {
   test('a hospital profile adds duties posted and its own broken bookings', async () => {
     const profile = await call<Record<string, any>>(getHospitalProfile, 'viewer', { organizationId: 'o1' });
     expect(profile.trackRecord).toMatchObject({ dutiesPosted: 2, completed: 2, upcoming: 1, cancelled: 1 });
+  });
+
+  test('the history pages every finished duty with its outcome and only a reason category', async () => {
+    await asg('a2', 'cancelled', 20, { cancelledConfirmedBy: 'doctor', cancellationReason: 'ILLNESS', cancellationNote: 'fever 39C' });
+    const first = await call<Record<string, any>>(getProfileHistory, 'viewer', { side: 'doctor', id: 'd1' });
+    expect(first.entries.map((e: any) => [e.assignmentId, e.outcome, e.cancellationCategory])).toEqual([
+      ['a1', 'completed', null], ['a2', 'cancelled', 'personal'], ['a3', 'completed', null],
+      ['a4', 'cancelled', null], ['a6', 'cancelled', null],
+    ]);
+    expect(first.nextCursor).toBeNull();
+    expect(JSON.stringify(first)).not.toMatch(/fever|ILLNESS/);
+    await expectDomainError(call(getProfileHistory, 'viewer', { side: 'doctor', id: 'd2' }), 'RESOURCE_NOT_FOUND');
+  });
+
+  test('payment status decides on time, delayed and pending', () => {
+    const done = (dutyPayment?: Record<string, unknown>) => historyEntry('x', { status: 'completed', dutyPayment });
+    expect(done({ status: 'paid', daysLate: 0 }).outcome).toBe('completed_on_time');
+    expect(done({ status: 'paid', daysLate: 3 })).toMatchObject({ outcome: 'completed_delayed', paymentDaysLate: 3 });
+    expect(done({ status: 'pending' }).outcome).toBe('payment_pending');
+    expect(done().outcome).toBe('completed');
+  });
+
+  test('member since, posted duties of a solo doctor, and the solo doctor link', async () => {
+    await db().doc('doctors/d1').set({ createdAt: at(60 * 24 * 90) }, { merge: true });
+    await db().doc('organizations/solo1').set({ displayName: 'Dr Asha', verificationState: 'approved', organizationType: 'solo_practice', soloDoctorId: 'd1' });
+    await db().doc('duties/s1').set({ organizationId: 'solo1', status: 'published' });
+    const profile = await call<Record<string, any>>(getDoctorPublicProfile, 'viewer', { doctorId: 'd1' });
+    expect(profile.memberSince).toMatch(/^\d{4}-/);
+    expect(profile.trackRecord.dutiesPosted).toBe(1);
+    const solo = await call<Record<string, any>>(getHospitalProfile, 'viewer', { organizationId: 'solo1' });
+    expect(solo.soloDoctorId).toBe('d1');
+  });
+
+  test('standing drops with cancellations and low ratings', () => {
+    expect(standingOf(2, 0, 5)).toBe('new');
+    expect(standingOf(10, 0.05, 4.6)).toBe('good');
+    expect(standingOf(10, 0.2, 4.6)).toBe('fair');
+    expect(standingOf(10, 0.05, 3.5)).toBe('fair');
+    expect(standingOf(10, 0.4, 5)).toBe('poor');
+    expect(standingOf(10, null, 2.5)).toBe('poor');
   });
 });

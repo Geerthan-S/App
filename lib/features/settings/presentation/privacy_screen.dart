@@ -51,6 +51,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
 
   Future<void> _request() async {
     final sent = await showModalBottomSheet<bool>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

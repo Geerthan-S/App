@@ -251,7 +251,7 @@ export async function renderChannelReports(root, ctx) {
 // ── Business settings ─────────────────────────────────────
 const FIELDS = {
   attendance_policy: ['QR attendance', 'Check-in and check-out rules', [
-    ['radiusMeters', 'On-site radius', 'metres', 'How far from the hospital branch a scan still counts as on site.'],
+    ['radiusMeters', 'On-site radius', 'metres', 'A doctor can start the duty only within this distance of the branch pin. Phone GPS is often 5–20 m off indoors.'],
     ['lateToleranceMinutes', 'Late check-in tolerance', 'minutes', 'After this, the hospital is asked to acknowledge.'],
     ['earlyLeaveToleranceMinutes', 'Early check-out tolerance', 'minutes', 'Leaving earlier than this is flagged.'],
     ['codeTtlSeconds', 'QR code lifetime', 'seconds', 'A shown code stops working after this.'],
@@ -268,6 +268,7 @@ const FIELDS = {
     ['upiPayeeName', 'Payee name', 'text', 'Shown in the payer\'s UPI app.'],
     ['bankAlertDomains', 'Bank alert email domains', 'list', 'upi mode: the bank\'s signing domain, e.g. icicibank.com. Comma-separated.'],
     ['bankAccountLast4', 'Account number, last 4 digits', 'text', 'upi mode: an alert must mention this account, so alerts for other accounts never count.'],
+    ['dutyPaymentDueDays', 'Duty pay due after completion', 'days', 'Paid later than this shows as "Paid N days late" on the poster\'s profile.'],
   ]],
   last_minute_policy: ['Last-minute service', 'Confirmation charge and search window', [
     ['windowHours', 'Qualifies when starting within', 'hours', 'Only duties starting this soon can request the service.'],
@@ -285,6 +286,10 @@ const FIELDS = {
     ['maxOwnedChannels', 'Channels per doctor', 'channels', ''],
     ['deleteForEveryoneMinutes', 'Delete for everyone within', 'minutes', 'Owners and moderators can always remove messages.'],
     ['maxForwardTargets', 'Chats per forward', 'chats', ''],
+  ]],
+  assured_policy: ['Assured badge', 'Security deposit behind the badge', [
+    ['doctorDepositInr', 'Doctor deposit', '₹', 'Held outside the app until an escrow partner is connected. Record deposits under Deposits.'],
+    ['posterDepositInr', 'Hospital deposit', '₹', 'A side shows Assured while its balance covers this.'],
   ]],
   ai_policy: ['AI assistant', 'OpenAI model and free quota', [
     ['model', 'Model', 'text', 'OpenAI model name.'],
@@ -481,7 +486,8 @@ function radiusCard(entry, canEdit, ctx) {
 }
 
 function cancellationCard(entry, canEdit, ctx) {
-  const { compensationTiers, responseWindowMinutes, closeMinutesBeforeStart } = entry.value;
+  const { compensationTiers, responseWindowMinutes, closeMinutesBeforeStart, minReasonLength } = entry.value;
+  const reasonInput = numberInput(minReasonLength, canEdit, 10, 500);
   const windowInput = numberInput(responseWindowMinutes, canEdit, 10, 2880);
   const closeInput = numberInput(closeMinutesBeforeStart, canEdit, 0, 1440);
   const editor = rowsEditor(compensationTiers, canEdit, tier => {
@@ -496,14 +502,16 @@ function cancellationCard(entry, canEdit, ctx) {
   const form = h('form', { novalidate: true },
     h('div', { class: 'form-grid' },
       h('div', { class: 'field' }, h('label', {}, 'Time to answer (minutes)'), windowInput),
-      h('div', { class: 'field' }, h('label', {}, 'Answers close (minutes before start)'), closeInput)),
-    h('span', { class: 'hint' }, 'What a cancelling poster owes the doctor. One tier must start at 0 hours.'),
+      h('div', { class: 'field' }, h('label', {}, 'Answers close (minutes before start)'), closeInput),
+      h('div', { class: 'field' }, h('label', {}, 'Written reason, at least (characters)'), reasonInput)),
+    h('span', { class: 'hint' }, 'What the cancelling side owes the other, either side. One tier must start at 0 hours.'),
     editor.node,
     h('div', { class: 'btn-row end' }, h('button', { class: 'btn btn-primary', type: 'submit', disabled: !canEdit }, 'Save')));
   form.addEventListener('submit', e => {
     e.preventDefault();
     saveSettings('cancellation_policy', 'Cancellations', {
       compensationTiers: editor.read(), responseWindowMinutes: Number(windowInput.value), closeMinutesBeforeStart: Number(closeInput.value),
+      minReasonLength: Number(reasonInput.value),
     }, ctx);
   });
   return card('Booking cancellations', 'Compensation tiers and answer window', form);
@@ -528,7 +536,8 @@ export async function renderBusinessSettings(root, ctx) {
       policyCard('sos_policy', business.sos_policy, canEdit, ctx),
       policyCard('channel_policy', business.channel_policy, canEdit, ctx),
       lendingCard(business.lending_policy, canEdit, ctx),
-      policyCard('ai_policy', business.ai_policy, canEdit, ctx)),
+      policyCard('ai_policy', business.ai_policy, canEdit, ctx),
+      policyCard('assured_policy', business.assured_policy, canEdit, ctx)),
     h('div', { class: 'section-gap' }, card('Turning modules on', null, h('p', { class: 'muted' },
       'Each module is switched on separately in Feature Flags. Attendance is always on.'))));
 }

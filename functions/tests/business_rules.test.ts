@@ -1,5 +1,5 @@
 /** Pure rules behind attendance, charges, plans, last-minute eligibility and channel ranking. */
-import { evaluateScan, haversineMeters } from '../src/attendance/attendanceRules';
+import { checkInBlocker, evaluateScan, haversineMeters } from '../src/attendance/attendanceRules';
 import { confirmationCharges, dutyBookingCharges, subscriptionCharges } from '../src/payments/charges';
 import { addMonths, extendedUntil } from '../src/subscriptions/subscriptionCore';
 import { indiaDateOf, lastMinuteEligibility } from '../src/lastMinute/lastMinuteCore';
@@ -20,7 +20,7 @@ describe('attendance rules', () => {
     const start = '2026-12-01T08:00:00.000Z';
     const result = evaluateScan({
       kind: 'check_in', scannedAtMs: Date.parse(start) + 5 * 60000, shiftStartIso: start, shiftEndIso: '2026-12-01T16:00:00.000Z',
-      location: { latitude: 13.0606, longitude: 80.2497 }, facility: hospital, policy,
+      location: { latitude: 13.06045, longitude: 80.24962 }, facility: hospital, policy,
     });
     expect(result.discrepancies).toEqual([]);
     expect(result.withinRadius).toBe(true);
@@ -35,6 +35,19 @@ describe('attendance rules', () => {
     });
     expect(result.discrepancies).toEqual(['LATE_CHECK_IN', 'MOCK_LOCATION', 'OUTSIDE_RADIUS']);
     expect(result.deviationMinutes).toBe(40);
+  });
+
+  test('check-in is blocked off site, with no location, a mock location or no pin', () => {
+    const start = '2026-12-01T08:00:00.000Z';
+    const scan = (location: Parameters<typeof evaluateScan>[0]['location'], facility = hospital) => checkInBlocker(evaluateScan({
+      kind: 'check_in', scannedAtMs: Date.parse(start), shiftStartIso: start, shiftEndIso: '2026-12-01T16:00:00.000Z',
+      location, facility, policy: { ...policy, radiusMeters: 10 },
+    }), 10);
+    expect(scan(hospital)).toBeNull();
+    expect(scan({ latitude: 13.0606, longitude: 80.2497 })).toMatch(/within 10 m/);
+    expect(scan(null)).toMatch(/Turn on location/);
+    expect(scan({ ...hospital, isMocked: true })).toMatch(/simulated/);
+    expect(scan(hospital, null as unknown as typeof hospital)).toMatch(/pin/);
   });
 
   test('early check-out and a missing location are flagged', () => {

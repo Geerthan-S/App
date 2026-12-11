@@ -25,7 +25,7 @@ class TeamScreen extends StatefulWidget {
 class _TeamScreenState extends State<TeamScreen> {
   late Future<TeamView> _team = TeamRepository.listMembers(widget.organizationId);
 
-  void _reload() => setState(() => _team = TeamRepository.listMembers(widget.organizationId));
+  void _reload() => setState(() { _team = TeamRepository.listMembers(widget.organizationId); });
 
   void _toast(String message) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -43,6 +43,7 @@ class _TeamScreenState extends State<TeamScreen> {
 
   Future<void> _invite(TeamView team) async {
     final sent = await showModalBottomSheet<bool>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -63,6 +64,7 @@ class _TeamScreenState extends State<TeamScreen> {
         .toList();
     final privilegedTarget = current == 'owner' || current == 'admin';
     final choice = await showModalBottomSheet<String>(
+      useRootNavigator: true,
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(

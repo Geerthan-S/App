@@ -2,6 +2,7 @@
  * Duty Lifecycle Management Cloud Functions
  */
 
+import { assertNoUnpaidDues } from '../cancellations/cancellationDues';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { db, nowTimestamp, sanitizeCorrelationId } from '../shared/firestoreHelpers';
 import { domainCall } from '../shared/callable';
@@ -124,10 +125,12 @@ export const publishDuty = domainCall('publishDuty', async (request: CallableReq
   ]);
   const earlyAccessMinutes = premiumOn ? subscriptionPolicy.earlyAccessMinutes : 0;
 
+  await assertNoUnpaidDues('poster', initial.data()!.organizationId, correlationId);
   const published = await db().runTransaction(async tx => {
-    const [dutySnap, orgSnap] = await Promise.all([
+    const [dutySnap, orgSnap, ratingSnap] = await Promise.all([
       tx.get(dutyRef),
       tx.get(db().collection('organizations').doc(initial.data()!.organizationId)),
+      tx.get(db().collection('ratingStats').doc(initial.data()!.organizationId)),
     ]);
     const duty = dutySnap.data()!;
 
@@ -152,6 +155,8 @@ export const publishDuty = domainCall('publishDuty', async (request: CallableReq
     tx.update(dutyRef, {
       status,
       earlyAccessEndsAt: useEarlyAccess ? new Date(earlyAccessEndsMs).toISOString() : null,
+      // Search filters and ranks by it; syncRatingToDuties keeps it current.
+      posterRating: typeof ratingSnap.data()?.average === 'number' ? ratingSnap.data()!.average : null,
       version: duty.version + 1,
       publishedAt: nowTimestamp(),
       updatedAt: nowTimestamp(),

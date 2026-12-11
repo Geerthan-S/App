@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart' show Position;
+import '../../../core/services/device_location.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
@@ -27,7 +30,16 @@ class _SearchScreenState extends State<SearchScreen> {
     'Night',
   ];
 
+  static const _ratings = {'Any rating': 0.0, '3★ and up': 3.0, '4★ and up': 4.0, '4.5★ and up': 4.5};
+  static const _distances = {'Any distance': 0.0, 'Within 5 km': 5.0, 'Within 10 km': 10.0, 'Within 25 km': 25.0};
+  static const _sorts = ['Soonest', 'Nearest', 'Top rated'];
+
   final TextEditingController _searchController = TextEditingController();
+  String _rating = 'Any rating';
+  String _distance = 'Any distance';
+  String _sort = 'Soonest';
+  Position? _here;
+  bool _locating = false;
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   List<Map<String, dynamic>> _allDuties = [];
   bool _loaded = false;
@@ -64,9 +76,46 @@ class _SearchScreenState extends State<SearchScreen> {
     return set.toList()..sort();
   }
 
+  /// Distance from the phone to the duty's facility pin, or null when either is unknown.
+  double? _km(Map<String, dynamic> duty) {
+    final geo = duty['geo'];
+    final here = _here;
+    if (geo is! Map || here == null) return null;
+    return LocationService.calculateDistanceKm(
+      lat1: here.latitude,
+      lon1: here.longitude,
+      lat2: (geo['latitude'] as num).toDouble(),
+      lon2: (geo['longitude'] as num).toDouble(),
+    );
+  }
+
+  /// Distance filters and the Nearest sort need the phone's position.
+  Future<void> _needLocation() async {
+    if (_here != null || _locating) return;
+    setState(() => _locating = true);
+    final pos = await DeviceLocation.current();
+    if (!mounted) return;
+    setState(() {
+      _here = pos;
+      _locating = false;
+    });
+    if (pos == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Turn on location to filter or sort by distance.'),
+      ));
+    }
+  }
+
   List<Map<String, dynamic>> get _matchingDuties {
     final query = _query.trim().toLowerCase();
-    return _allDuties.where((duty) {
+    final minRating = _ratings[_rating]!;
+    final maxKm = _distances[_distance]!;
+    final list = _allDuties.map((d) => {...d, 'distanceKm': _km(d) ?? d['distanceKm']}).where((duty) {
+      if (minRating > 0 && ((duty['posterRating'] as num?) ?? 0) < minRating) return false;
+      if (maxKm > 0 && _here != null) {
+        final km = duty['distanceKm'] as num?;
+        if (km == null || km > maxKm) return false;
+      }
       if (_specialty != _allSpecialties &&
           duty['specialtyName'] != _specialty) {
         return false;
@@ -85,9 +134,26 @@ class _SearchScreenState extends State<SearchScreen> {
       ].whereType<String>().join(' ').toLowerCase();
       return haystack.contains(query);
     }).toList();
+    int byStart(Map<String, dynamic> a, Map<String, dynamic> b) =>
+        (a['startAtIso'] as String? ?? '').compareTo(b['startAtIso'] as String? ?? '');
+    list.sort(switch (_sort) {
+      'Nearest' => (a, b) =>
+          ((a['distanceKm'] as num?) ?? 1e9).compareTo((b['distanceKm'] as num?) ?? 1e9),
+      // Best-rated posters first; unrated ones after, soonest first.
+      'Top rated' => (a, b) {
+          final r = ((b['posterRating'] as num?) ?? 0).compareTo((a['posterRating'] as num?) ?? 0);
+          return r != 0 ? r : byStart(a, b);
+        },
+      _ => byStart,
+    });
+    return list;
   }
 
-  bool get _hasFilters => _specialty != _allSpecialties || _shift != _anyShift;
+  bool get _hasFilters =>
+      _specialty != _allSpecialties ||
+      _shift != _anyShift ||
+      _rating != 'Any rating' ||
+      _distance != 'Any distance';
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +211,30 @@ class _SearchScreenState extends State<SearchScreen> {
                 onSelected: (v) => setState(() => _specialty = v),
               ),
             ],
+            const SizedBox(height: AppSpacing.xs),
+            _FilterRow(
+              options: _ratings.keys.toList(),
+              selected: _rating,
+              onSelected: (v) => setState(() => _rating = v),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            _FilterRow(
+              options: _distances.keys.toList(),
+              selected: _distance,
+              onSelected: (v) {
+                setState(() => _distance = v);
+                if (v != 'Any distance') _needLocation();
+              },
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            _FilterRow(
+              options: _sorts,
+              selected: _sort,
+              onSelected: (v) {
+                setState(() => _sort = v);
+                if (v == 'Nearest') _needLocation();
+              },
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.gutter,
@@ -173,6 +263,8 @@ class _SearchScreenState extends State<SearchScreen> {
                       onTap: () => setState(() {
                         _specialty = _allSpecialties;
                         _shift = _anyShift;
+                        _rating = 'Any rating';
+                        _distance = 'Any distance';
                       }),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -211,8 +303,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         AppSpacing.navBarClearance,
                       ),
                       itemCount: results.length,
-                      separatorBuilder: (_, __) =>
-                          Divider(height: 1, color: colors.border),
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (context, index) =>
                           DutyRow(duty: results[index]),
                     ),

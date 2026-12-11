@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import '../../doctor_profile/presentation/review_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/design_system/app_colors.dart';
@@ -19,14 +20,15 @@ import '../../../core/localization/language_provider.dart';
 import '../data/hospital_repository.dart';
 import 'edit_duty_sheet.dart';
 import 'hospital_profile_screen.dart' show TestingModeBanner;
-import '../../chat/data/chat_repository.dart';
-import '../../chat/presentation/chats_screen.dart' show ChatButton;
+import 'current_hospital.dart';
 import '../../doctor_profile/presentation/track_record.dart' show DoctorPublicProfileScreen;
-import '../../settings/data/account_repository.dart' show callableErrorMessage;
 import '../../../core/services/demo_content_service.dart';
 import '../../../core/errors/error_envelope.dart';
 import '../../../core/config/backend_config.dart';
 import '../../business/presentation/booking_fee_note.dart';
+import '../../business/presentation/booking_cancellation.dart' show CancellationDuesCard;
+import '../../business/presentation/duty_pay_panel.dart';
+import '../../business/data/cancellation_repository.dart' show BookingSide;
 
 class HospitalDashboardScreen extends ConsumerStatefulWidget {
   const HospitalDashboardScreen({super.key});
@@ -53,6 +55,9 @@ class _HospitalDashboardScreenState
     _loadOrgs();
   }
 
+  void _publishSelection() => currentHospital.value =
+      _selectedOrgId == null ? null : (id: _selectedOrgId!, name: _selectedOrgName ?? '');
+
   Future<void> _loadOrgs() async {
     try {
       final result = await BackendConfig.functions
@@ -76,6 +81,7 @@ class _HospitalDashboardScreenState
           }
           _loadingOrgs = false;
         });
+        _publishSelection();
       }
       // Client-review sample chats and applicants (no-op unless enabled).
       if (orgs.isNotEmpty) unawaited(DemoContentService.ensure());
@@ -92,6 +98,7 @@ class _HospitalDashboardScreenState
     bool loadFailed = false;
 
     showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       builder: (ctx) {
@@ -225,16 +232,20 @@ class _HospitalDashboardScreenState
                                 TextButton.icon(
                                   icon: const Icon(Icons.person_outline, size: 16),
                                   label: const Text('Profile'),
-                                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                                    builder: (_) => DoctorPublicProfileScreen(doctorId: app['doctorId'] as String),
-                                  )),
-                                ),
-                                TextButton.icon(
-                                  icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                                  label: const Text('Message'),
                                   onPressed: () async {
+                                    final accepted = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                                      builder: (_) => DoctorPublicProfileScreen(
+                                        doctorId: app['doctorId'] as String,
+                                        acceptLabel: 'Select this doctor',
+                                      ),
+                                    ));
+                                    if (accepted != true || !ctx.mounted) return;
                                     Navigator.pop(ctx);
-                                    await _messageApplicant(dutyId, app['doctorId'] as String, app['name'] as String);
+                                    await _selectDoctor(
+                                      dutyId,
+                                      app['doctorId'] as String,
+                                      app['name'] as String,
+                                    );
                                   },
                                 ),
                                 const SizedBox(width: 8),
@@ -270,19 +281,6 @@ class _HospitalDashboardScreenState
     );
   }
 
-  Future<void> _messageApplicant(String dutyId, String doctorId, String doctorName) async {
-    try {
-      final conversationId = await ChatRepository.start(dutyId: dutyId, doctorId: doctorId);
-      if (mounted) {
-        unawaited(context.push('/chat', extra: {'conversationId': conversationId, 'side': 'organization', 'title': doctorName}));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(callableErrorMessage(e, 'Could not open the chat.'))));
-      }
-    }
-  }
-
   Future<void> _selectDoctor(
     String dutyId,
     String doctorId,
@@ -312,123 +310,16 @@ class _HospitalDashboardScreenState
     }
   }
 
-  void _showReviewModal(Map<String, dynamic> assignment) {
-    final commentCtrl = TextEditingController();
-    int selectedRating = 0;
-    bool submitting = false;
-    final colors = context.appColors;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setSheet) {
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 20,
-              bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Review Doctor',
-                    style: AppTypography.headingSmall(colors.textPrimary),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Rate ${assignment['doctorName']} for their duty at ${assignment['facilityName']}',
-                    style: AppTypography.bodySmall(colors.textMuted),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(
-                      5,
-                      (i) => IconButton(
-                        icon: Icon(
-                          i < selectedRating
-                              ? Icons.star_rounded
-                              : Icons.star_border_rounded,
-                          color: AppColors.amber,
-                          size: 36,
-                        ),
-                        onPressed: () => setSheet(() => selectedRating = i + 1),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    controller: commentCtrl,
-                    maxLines: 3,
-                    maxLength: 500,
-                    decoration: InputDecoration(
-                      hintText: 'Share your experience with this doctor...',
-                      hintStyle: AppTypography.bodyMedium(colors.textMuted),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusSm,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppButton(
-                    label: 'Submit Review',
-                    isLoading: submitting,
-                    onPressed: selectedRating > 0
-                        ? () async {
-                            if (commentCtrl.text.trim().isEmpty) return;
-                            setSheet(() => submitting = true);
-                            try {
-                              await BackendConfig.functions
-                                  .httpsCallable('submitFeedback')
-                                  .call({
-                                    'targetId': assignment['doctorId'],
-                                    'targetType': 'doctor',
-                                    'assignmentId': assignment['assignmentId'],
-                                    'rating': selectedRating,
-                                    'comment': commentCtrl.text.trim(),
-                                  });
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: AppColors.emerald,
-                                    content: Text(
-                                      'Review submitted successfully.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            } catch (_) {
-                              setSheet(() => submitting = false);
-                              if (ctx.mounted) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: AppColors.rose,
-                                    content: Text(
-                                      'Could not submit review. Try again.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            }
-                          }
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+  void _showReviewModal(Map<String, dynamic> assignment) => showReviewSheet(
+    context,
+    title: 'Review doctor',
+    subtitle:
+        'Rate ${assignment['doctorName']} for their duty at ${assignment['facilityName']}',
+    hint: 'Share your experience with this doctor...',
+    targetId: assignment['doctorId'] as String,
+    targetType: 'doctor',
+    assignmentId: assignment['assignmentId'] as String,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -441,16 +332,7 @@ class _HospitalDashboardScreenState
 
     if (_selectedOrgId == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: Text(loc.translate('hospitalOperations')),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.settings_outlined),
-              tooltip: 'Settings',
-              onPressed: () => context.push('/settings'),
-            ),
-          ],
-        ),
+        appBar: AppBar(title: Text(loc.translate('hospitalOperations'))),
         body: EmptyStateView(
           icon: Icons.apartment_outlined,
           title: 'Register your hospital',
@@ -475,29 +357,16 @@ class _HospitalDashboardScreenState
             icon: const Icon(Icons.translate_outlined),
             onPressed: () => LanguageSelectorDialog.show(context),
           ),
-          ChatButton(organizationId: _selectedOrgId, organizationName: _selectedOrgName),
-          IconButton(
-            icon: const Icon(Icons.groups_outlined),
-            tooltip: 'Team',
-            onPressed: () => context.push('/hospital-team', extra: {
-              'organizationId': _selectedOrgId!,
-              'organizationName': _selectedOrgName,
-            }),
-          ),
           IconButton(
             icon: const Icon(Icons.local_hospital_outlined),
             tooltip: 'Hospital Profile & Facilities',
             onPressed: () => context.push('/hospital-profile'),
           ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push('/settings'),
-          ),
         ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: AppSpacing.paddingScreen,
+          padding: AppSpacing.paddingScreen.copyWith(bottom: AppSpacing.navBarClearance),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -537,6 +406,7 @@ class _HospitalDashboardScreenState
                         org['displayName'] as String? ??
                         org['legalName'] as String? ??
                         '';
+                    _publishSelection();
                   }),
                 )
               else
@@ -584,6 +454,7 @@ class _HospitalDashboardScreenState
               const SizedBox(height: AppSpacing.lg),
 
               if (_testingNotice != null) TestingModeBanner(message: _testingNotice!),
+              const CancellationDuesCard(padding: EdgeInsets.only(bottom: AppSpacing.md)),
               if (_selectedOrg != null && _selectedOrg!['verificationState'] != 'approved')
                 _VerificationCallout(
                   caseId: _selectedOrg!['verificationCaseId'] as String?,
@@ -778,6 +649,11 @@ class _HospitalDashboardScreenState
                                       colors.textMuted,
                                     ),
                                   ),
+                                  if ((asg['assignmentId'] as String?) != null)
+                                    DutyPayPanel(
+                                      assignmentId: asg['assignmentId'] as String,
+                                      side: BookingSide.poster,
+                                    ),
                                 ],
                               ),
                             ),

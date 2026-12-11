@@ -42,7 +42,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
     super.dispose();
   }
 
-  void _load() => setState(() => _recommended = ChannelRepository.recommended(search: _search.text.trim()));
+  void _load() => setState(() { _recommended = ChannelRepository.recommended(search: _search.text.trim()); });
 
   void _snack(String m, {bool error = false}) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: error ? AppColors.rose : null, content: Text(m)));
@@ -55,6 +55,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
     final tags = TextEditingController();
     var private = false;
     final created = await showModalBottomSheet<Map<String, dynamic>>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

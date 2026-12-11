@@ -40,6 +40,8 @@ export const FEATURE_FLAG_KEYS = [
   'radius_alerts_enabled',
   'sos_enabled',
   'lending_enabled',
+  // Assured badge and security deposit (meeting 2026-12-05).
+  'assured_enabled',
 ] as const;
 
 /** Flags the app asks for through getBusinessFeatures (everything outside Phase 2). */

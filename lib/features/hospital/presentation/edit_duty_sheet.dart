@@ -18,6 +18,7 @@ class EditDutySheet extends StatefulWidget {
 
   /// Returns a confirmation message when the duty was saved.
   static Future<String?> show(BuildContext context, Map<String, dynamic> duty) => showModalBottomSheet<String>(
+        useRootNavigator: true,
         context: context,
         isScrollControlled: true,
         showDragHandle: true,

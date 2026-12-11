@@ -723,3 +723,28 @@ class SheetHeader extends StatelessWidget {
     );
   }
 }
+
+/// "Assured": the side holds a security deposit that covers a cancellation fee.
+class AssuredBadge extends StatelessWidget {
+  const AssuredBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Assured: holds a security deposit',
+      child: Container(
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: AppColors.emerald.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: const [
+          Icon(Icons.shield_outlined, size: 13, color: AppColors.emerald),
+          SizedBox(width: 4),
+          Text('Assured', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.emerald)),
+        ]),
+      ),
+    );
+  }
+}

@@ -27,9 +27,9 @@ const OPEN_ASSIGNMENT_STATUSES = ['selected', 'confirmed', 'active'];
 /** Moderation actions only apply to the kind of target they act on. */
 const ACTION_TARGET_TYPES: Record<string, string[]> = {
   hide_duty: ['duty'],
-  warn_user: ['user'],
+  warn_user: ['user', 'organization'],
   suspend_user: ['user'],
-  dismiss: ['duty', 'user'],
+  dismiss: ['duty', 'user', 'organization'],
 };
 
 /** A bare lowercase hostname such as `registry.nmc.org.in`: no scheme, path, port or wildcard. */

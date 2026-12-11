@@ -12,11 +12,18 @@ import { cancelAssignment, confirmAssignment, staffCancelAssignment } from '../s
 import { recordPaymentAction, syncDutyBookingOrder } from '../src/payments/paymentFunctions';
 import { getHospitalProfile } from '../src/hospitals/hospitalFunctions';
 import { shouldPush } from '../src/notifications/preferences';
+import { confirmCancellationDuePaid, listMyCancellationDues, waiveCancellationDue } from '../src/cancellations/cancellationDues';
+import { applyToDuty } from '../src/applications/applicationFunctions';
 
 jest.setTimeout(90_000);
 
 const db = () => adminDb();
-const policy = BUSINESS_DEFAULTS.cancellation_policy;
+// The amounts below use graduated tiers; the shipped default is 50% inside a day.
+const policy = {
+  ...BUSINESS_DEFAULTS.cancellation_policy,
+  compensationTiers: [{ minHoursBeforeStart: 24, percent: 0 }, { minHoursBeforeStart: 6, percent: 10 }, { minHoursBeforeStart: 0, percent: 25 }],
+};
+const WHY = 'The ward was closed for urgent maintenance work';
 const staffToken = () => ({ isSupportAdmin: true, auth_time: Math.floor(Date.now() / 1000), ...MFA });
 const flag = (key: string, enabled = true) => db().doc(`featureFlags/${key}`).set({ enabled });
 const asgOf = async () => (await db().doc('assignments/a1').get()).data()!;
@@ -34,10 +41,13 @@ describe('cancellation rules', () => {
     expect(compensationPercent([...policy.compensationTiers].reverse(), inHours(12), now)).toBe(10);
   });
 
-  test('only a cancelling poster owes compensation, rounded to the paisa', () => {
+  test('the cancelling side owes the same share, rounded to the paisa', () => {
     expect(policyCompensationPaise('poster', 500000, inHours(12), policy, now)).toBe(50000);
     expect(policyCompensationPaise('poster', 333333, inHours(1), policy, now)).toBe(83333);
-    expect(policyCompensationPaise('doctor', 500000, inHours(1), policy, now)).toBe(0);
+    expect(policyCompensationPaise('doctor', 500000, inHours(1), policy, now)).toBe(125000);
+    expect(policyCompensationPaise('doctor', 500000, inHours(30), policy, now)).toBe(0);
+    // Shipped default: half the duty pay within a day of the start.
+    expect(policyCompensationPaise('doctor', 500000, inHours(12), BUSINESS_DEFAULTS.cancellation_policy, now)).toBe(250000);
   });
 
   test('the answer window ends after 2 hours or 1 hour before the shift', () => {
@@ -89,7 +99,7 @@ describeWithEmulator('mutual cancellation', () => {
 
   const ask = (uid: string, extra: Record<string, unknown> = {}) =>
     call<{ requestId: string; status: string; policyCompensationPaise: number; offeredCompensationPaise: number; respondBy: string }>(
-      requestAssignmentCancellation, uid, { assignmentId: 'a1', reasonCode: 'other', ...extra });
+      requestAssignmentCancellation, uid, { assignmentId: 'a1', reasonCode: 'other', details: WHY, ...extra });
 
   beforeAll(() => { adminDb(); });
   beforeEach(async () => {
@@ -98,6 +108,9 @@ describeWithEmulator('mutual cancellation', () => {
     await db().doc('organizations/o1').set({ displayName: 'City Care', verificationState: 'approved' });
     await db().doc('organizations/o1/members/staff1').set({ role: 'owner', status: 'active' });
     await flag('mutual_cancellation_enabled');
+    // The amounts below assume a ₹10 manual-mode fee; the default is ₹0 since the free launch.
+    await db().doc('configuration/payment_policy').set({ platformFeeInr: 10 });
+    await db().doc('configuration/cancellation_policy').set({ compensationTiers: policy.compensationTiers });
     await seedBooking(12 * HOUR);
   });
 
@@ -120,14 +133,15 @@ describeWithEmulator('mutual cancellation', () => {
   test('with the module off, the earlier direct cancellation keeps working and is counted', async () => {
     await flag('mutual_cancellation_enabled', false);
     await expectDomainError(ask('staff1'), 'FEATURE_DISABLED');
-    await call(cancelAssignment, 'staff1', { assignmentId: 'a1' });
+    await expectDomainError(call(cancelAssignment, 'staff1', { assignmentId: 'a1' }), 'VALIDATION_FAILED');
+    await call(cancelAssignment, 'staff1', { assignmentId: 'a1', note: WHY });
     expect(await asgOf()).toMatchObject({ status: 'cancelled', cancelledConfirmedBy: 'poster' });
     expect((await db().doc('posterStats/o1').get()).data()!.cancellationsByPoster).toBe(1);
   });
 
   test('poster asks, doctor agrees: seat, calendar and contacts are released and the payment is split', async () => {
     await payBooking();
-    const req = await ask('staff1', { details: 'Ward closed', offeredCompensationInr: 800 });
+    const req = await ask('staff1', { offeredCompensationInr: 800 });
     expect(req).toMatchObject({ status: 'open', policyCompensationPaise: 50000, offeredCompensationPaise: 80000 });
     const toDoctor = await db().collection('notificationOutbox').where('eventType', '==', 'cancellation.requested').get();
     expect(toDoctor.docs[0].data().targetUserId).toBe('doc1');
@@ -188,20 +202,45 @@ describeWithEmulator('mutual cancellation', () => {
     await expectDomainError(ask('doc2'), 'PERMISSION_DENIED');
   });
 
-  test('doctor asks: no compensation, the hospital agrees, an unpaid order is cancelled, the poster is not counted', async () => {
+  test('doctor asks late: owes the poster the same share, settled directly; new applications wait until it is paid', async () => {
     await flag('payments_enabled');
     const asg = await asgOf();
     await (syncDutyBookingOrder as unknown as { run: (e: unknown) => Promise<void> }).run({
       params: { assignmentId: 'a1' }, data: { before: { data: () => ({ ...asg, status: 'selected' }) }, after: { data: () => asg } },
     });
+    await expectDomainError(ask('doc1', { reasonCode: 'illness', details: 'too short' }), 'VALIDATION_FAILED');
     await expectDomainError(ask('doc1', { reasonCode: 'illness', offeredCompensationInr: 100 }), 'VALIDATION_FAILED');
     const req = await ask('doc1', { reasonCode: 'illness' });
-    expect(req).toMatchObject({ policyCompensationPaise: 0, offeredCompensationPaise: 0 });
+    expect(req).toMatchObject({ policyCompensationPaise: 50000, offeredCompensationPaise: 50000 });
     await call(respondToCancellation, 'staff1', { requestId: req.requestId, accept: true });
-    expect(await asgOf()).toMatchObject({ status: 'cancelled', cancelledConfirmedBy: 'doctor' });
+    expect(await asgOf()).toMatchObject({
+      status: 'cancelled', cancelledConfirmedBy: 'doctor', cancellationReasonCode: 'illness', cancellationNote: WHY,
+    });
     expect((await db().doc('duties/d1/applications/doc1').get()).data()!.status).toBe('withdrawn');
     expect((await orderOf()).status).toBe('cancelled');
     expect((await db().doc('posterStats/o1').get()).data()?.cancellationsByPoster).toBeUndefined();
+
+    expect((await db().doc('cancellationDues/a1').get()).data()).toMatchObject({
+      debtorSide: 'doctor', debtorId: 'doc1', creditorId: 'o1', amountPaise: 50000, status: 'owed',
+    });
+    await db().doc('doctors/doc1').set({ isVerified: true });
+    await db().doc('duties/d2').set({ organizationId: 'o1', status: 'published', remainingHeadcount: 1, schedule: { startAt: isoIn(48 * HOUR), endAt: isoIn(56 * HOUR) } });
+    await expectDomainError(call(applyToDuty, 'doc1', { dutyId: 'd2', idempotencyKey: 'apply-key-0001' }), 'CANCELLATION_DUE_UNPAID');
+
+    await expectDomainError(call(confirmCancellationDuePaid, 'doc1', { assignmentId: 'a1' }), 'PERMISSION_DENIED');
+    await call(confirmCancellationDuePaid, 'staff1', { assignmentId: 'a1' });
+    expect((await db().doc('cancellationDues/a1').get()).data()!.status).toBe('paid');
+    const mine = await call<{ owed: { status: string }[] }>(listMyCancellationDues, 'doc1', {});
+    expect(mine.owed.map(d => d.status)).toEqual(['paid']);
+  });
+
+  test('a poster cancelling with nothing held owes the doctor; staff can waive it', async () => {
+    const req = await ask('staff1');
+    await call(respondToCancellation, 'doc1', { requestId: req.requestId, accept: true });
+    expect((await db().doc('cancellationDues/a1').get()).data()).toMatchObject({ debtorSide: 'poster', debtorId: 'o1', creditorId: 'doc1', amountPaise: 50000 });
+    await expectDomainError(call(waiveCancellationDue, 'admin1', { assignmentId: 'a1', note: 'x' }, staffToken()), 'VALIDATION_FAILED');
+    await call(waiveCancellationDue, 'admin1', { assignmentId: 'a1', note: 'Genuine emergency' }, staffToken());
+    expect((await db().doc('cancellationDues/a1').get()).data()!.status).toBe('waived');
   });
 
   test('compensation with no money held is recorded as not collected, never as paid', async () => {
@@ -256,7 +295,7 @@ describeWithEmulator('mutual cancellation', () => {
   test('doctors see counts and the rate on the hospital profile, never reasons', async () => {
     await seedBooking(12 * HOUR, 'selected');
     await call(confirmAssignment, 'doc1', { assignmentId: 'a1', idempotencyKey: 'confirm-key-1' });
-    const req = await ask('staff1', { details: 'Private reason text' });
+    const req = await ask('staff1', { details: 'Private reason text that nobody else sees' });
     await call(respondToCancellation, 'doc1', { requestId: req.requestId, accept: true });
     const profile = await call<{ cancellations: Record<string, unknown> }>(getHospitalProfile, 'doc2', { organizationId: 'o1' });
     expect(profile.cancellations).toEqual({ confirmedBookings: 1, cancelledByPoster: 1, cancellationRate: 1 });

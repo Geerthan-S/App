@@ -313,15 +313,17 @@ class _HeroCard extends StatelessWidget {
     final isOffer = assignment['status'] == 'selected';
     final isLive = assignment['status'] == 'in_progress';
     final start = parseIsoLocal(assignment['startAtIso']);
-    final fg = colors.onAccent;
-    final fgMuted = colors.onAccent.withValues(alpha: 0.6);
+    // The hero is navy (blue is kept for actions), so its text is light in both themes.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const fg = AppColors.textDarkPrimary;
+    final fgMuted = fg.withValues(alpha: 0.7);
     final subtitle = [
       assignment['specialtyName'] as String? ?? '',
       assignment['department'] as String? ?? '',
     ].where((s) => s.isNotEmpty).join(' · ');
 
     return Material(
-      color: colors.accent,
+      color: dark ? colors.surfaceElevated : AppColors.ink,
       borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -392,7 +394,7 @@ class _HeroCard extends StatelessWidget {
                     ),
                   const Spacer(),
                   Material(
-                    color: colors.surface,
+                    color: colors.accent,
                     borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(
@@ -406,7 +408,7 @@ class _HeroCard extends StatelessWidget {
                         ),
                         child: Text(
                           isOffer ? 'Review offer' : 'View duty',
-                          style: AppTypography.labelBold(colors.textPrimary),
+                          style: AppTypography.labelBold(colors.onAccent),
                         ),
                       ),
                     ),
@@ -429,7 +431,7 @@ class _HeroFact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = context.appColors.onAccent;
+    const fg = AppColors.textDarkPrimary; // The hero card is navy in both themes.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

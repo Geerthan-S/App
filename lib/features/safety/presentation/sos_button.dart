@@ -139,6 +139,7 @@ class _SosCountdownState extends State<SosCountdown> {
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
+                  backgroundColor: Colors.transparent, // the theme's white fill hid the white label
                   side: const BorderSide(color: Colors.white),
                   minimumSize: const Size.fromHeight(52),
                 ),

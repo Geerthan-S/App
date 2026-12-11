@@ -5,11 +5,12 @@
  *  - issueAttendanceCode (hospital member): one-time code for one assignment.
  *  - scanAttendanceCode (the assigned doctor): records the time and location,
  *    compares them with the agreed shift and the branch's map position, and
- *    moves the assignment to in_progress on check-in.
+ *    moves the assignment to in_progress on check-in. Check-in is refused
+ *    unless the phone is within the policy radius of the branch's pin.
  *  - acknowledgeAttendance (hospital member): clears flagged discrepancies.
  *
- * Every scan is recorded even when it raises discrepancies; the hospital is
- * asked to acknowledge instead of the scan being refused.
+ * A late check-in or any check-out discrepancy is recorded and the hospital
+ * is asked to acknowledge it instead of the scan being refused.
  */
 
 import { randomBytes } from 'crypto';
@@ -24,7 +25,7 @@ import { requireAuth, isActiveOrgMemberInTx } from '../security/guards';
 import { stageAudit } from '../audit/auditLogger';
 import { enqueueNotification } from '../notifications/outbox';
 import { assignmentEvent, scheduleRefsFor, setScheduleIntervalStatus } from '../assignments/assignmentLifecycle';
-import { ATTENDANCE_CODE_PREFIX, AttendanceKind, describeDiscrepancy, evaluateScan } from './attendanceRules';
+import { ATTENDANCE_CODE_PREFIX, AttendanceKind, checkInBlocker, describeDiscrepancy, evaluateScan } from './attendanceRules';
 
 const KindSchema = z.enum(['check_in', 'check_out']);
 
@@ -167,6 +168,11 @@ export const scanAttendanceCode = domainCall('scanAttendanceCode', async (reques
       kind, scannedAtMs: nowMs, shiftStartIso: asg.termsSnapshot.startAt, shiftEndIso: asg.termsSnapshot.endAt,
       location, facility, policy,
     });
+    if (kind === 'check_in') {
+      // Throwing rolls the transaction back, so the code stays usable once on site.
+      const blocker = checkInBlocker(evaluation, policy.radiusMeters);
+      if (blocker) throw new DomainError('NOT_ON_SITE', blocker, correlationId);
+    }
     const record = {
       atIso: new Date(nowMs).toISOString(),
       at: nowTimestamp(),

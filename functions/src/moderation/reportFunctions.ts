@@ -11,7 +11,7 @@ import type { CallableRequest } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { db, nowTimestamp, sanitizeCorrelationId } from '../shared/firestoreHelpers';
 import { domainCall } from '../shared/callable';
-import { requireAuth } from '../security/guards';
+import { requireAuth, isActiveOrgMemberInTx } from '../security/guards';
 import { DocIdSchema } from '../shared/schemas';
 import { DomainError } from '../shared/errors';
 import { stageAudit } from '../audit/auditLogger';
@@ -80,3 +80,68 @@ export const submitModerationReport = domainCall('submitModerationReport', async
     return { success: true, reportId: reportRef.id, duplicate: false };
   });
 }, { rateLimit: { limit: 10, windowSeconds: 3600 } });
+
+/** Misconduct kinds a party can report privately after a duty (meeting 2026-12-05). */
+export const MISCONDUCT_CATEGORIES = ['substance_use', 'harassment', 'unsafe_practice', 'fraud', 'no_show', 'other'];
+/** Reported duties: confirmed or later, so only people who actually worked together report. */
+const REPORTABLE_STATUSES = ['confirmed', 'in_progress', 'completed', 'cancelled', 'disputed', 'closed'];
+
+const MisconductSchema = z.object({
+  assignmentId: DocIdSchema,
+  category: z.enum(MISCONDUCT_CATEGORIES as [string, ...string[]]),
+  details: z.string().trim().min(20).max(2000),
+  correlationId: z.string().optional(),
+}).strict();
+
+/**
+ * A private report about the other side of a booking. Only the two parties can
+ * file it, it goes to staff only (rules let the reporter and support read it,
+ * never the reported side), and one report per booking and direction.
+ */
+export const reportDutyMisconduct = domainCall('reportDutyMisconduct', async (request: CallableRequest) => {
+  const uid = requireAuth(request);
+  const correlationId = sanitizeCorrelationId(request.data?.correlationId);
+  const parsed = MisconductSchema.safeParse(request.data);
+  if (!parsed.success) {
+    throw new DomainError('VALIDATION_FAILED', 'Pick a category and describe what happened (at least 20 characters)', correlationId);
+  }
+  const { assignmentId, category, details } = parsed.data;
+
+  return db().runTransaction(async tx => {
+    const asgSnap = await tx.get(db().collection('assignments').doc(assignmentId));
+    if (!asgSnap.exists) throw new DomainError('RESOURCE_NOT_FOUND', 'Booking not found', correlationId);
+    const asg = asgSnap.data()!;
+    const byDoctor = asg.doctorId === uid;
+    const byPoster = !byDoctor && await isActiveOrgMemberInTx(tx, uid, asg.organizationId);
+    if (!byDoctor && !byPoster) throw new DomainError('PERMISSION_DENIED', 'Only the two sides of this booking can report', correlationId);
+    if (!REPORTABLE_STATUSES.includes(asg.status) || (asg.status === 'cancelled' && !asg.cancelledConfirmedBy)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'You can report once the booking was confirmed', correlationId);
+    }
+    const reportRef = db().collection('moderationReports').doc(`misconduct_${assignmentId}_${byDoctor ? 'doctor' : 'poster'}`);
+    if ((await tx.get(reportRef)).exists) return { success: true, reportId: reportRef.id, duplicate: true };
+    const targetType = byDoctor ? 'organization' : 'user';
+    const targetId = byDoctor ? asg.organizationId : asg.doctorId;
+    tx.set(reportRef, {
+      reportId: reportRef.id,
+      kind: 'misconduct',
+      reporterId: uid,
+      reporterSide: byDoctor ? 'doctor' : 'poster',
+      targetType,
+      targetId,
+      assignmentId,
+      dutyId: asg.dutyId ?? null,
+      category,
+      reason: `MISCONDUCT_${category.toUpperCase()}`,
+      details,
+      // Substance use and harassment are safety issues: staff see them first.
+      priority: ['substance_use', 'harassment', 'unsafe_practice'].includes(category) ? 'high' : 'normal',
+      status: 'open',
+      createdAt: nowTimestamp(),
+    });
+    stageAudit(tx, {
+      actorId: uid, actorRole: byDoctor ? 'doctor' : 'hospital_staff', action: 'MISCONDUCT_REPORT_FILED', targetType,
+      targetId, reasonCode: category.toUpperCase(), correlationId, result: 'SUCCESS', afterSummary: { reportId: reportRef.id, assignmentId },
+    });
+    return { success: true, reportId: reportRef.id, duplicate: false };
+  });
+}, { requireConsent: true, rateLimit: { limit: 10, windowSeconds: 3600 } });

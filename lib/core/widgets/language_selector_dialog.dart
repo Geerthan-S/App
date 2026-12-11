@@ -14,7 +14,11 @@ class LanguageSelectorDialog extends ConsumerWidget {
   const LanguageSelectorDialog({super.key});
 
   static void show(BuildContext context) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
+      useRootNavigator: true,
+      // The language list is taller than the default half-screen sheet on small phones.
+      isScrollControlled: true,
+      useSafeArea: true,
       context: context,
       builder: (context) => const LanguageSelectorDialog(),
     );
@@ -26,7 +30,7 @@ class LanguageSelectorDialog extends ConsumerWidget {
     final currentLang = ref.watch(languageProvider);
     final loc = ref.watch(localizationProvider);
 
-    return Padding(
+    return SingleChildScrollView(
       padding: AppSpacing.paddingScreen,
       child: Column(
         mainAxisSize: MainAxisSize.min,

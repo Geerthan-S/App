@@ -159,8 +159,7 @@ class _DutyMarketplaceScreenState extends ConsumerState<DutyMarketplaceScreen> {
                       AppSpacing.lg,
                     ),
                     itemCount: duties.length,
-                    separatorBuilder: (_, __) =>
-                        Divider(height: 1, color: colors.border),
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) =>
                         DutyRow(duty: duties[index]),
                   );

@@ -172,6 +172,7 @@ class _VerificationCenterScreenState
     final caseId = _rejectedCaseId;
     if (caseId == null) return;
     final statement = await showModalBottomSheet<String>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

@@ -1,19 +1,21 @@
 /**
- * Design System — Warm Neutral Palette
+ * Design System — Royal Blue Palette (option 2, chosen 2026-12-11)
  *
- * Warm off-white canvas, white surfaces, near-black ink for primary actions
- * and the one hero surface per screen, and a lime highlight used sparingly
- * (selected status tags, the most urgent item). Status colors are muted so
- * they read as information rather than decoration.
+ * Cool off-white canvas, white surfaces, navy ink for the hero surface and
+ * headings, royal blue for primary actions and selection, and a pale blue
+ * highlight used sparingly (status tags, the most urgent item). Status colors
+ * are muted so they read as information rather than decoration. Text pairs
+ * meet WCAG AA (4.5:1) on their backgrounds.
  */
 
 import 'package:flutter/material.dart';
 
 class AppColors {
   // Brand
-  static const Color ink = Color(0xFF15171B); // Primary actions, hero surfaces
-  static const Color lime = Color(0xFFD6F25E); // Sparing highlight
-  static const Color onLime = Color(0xFF15171B);
+  static const Color ink = Color(0xFF0B1E3F); // Navy: hero surfaces, headings
+  static const Color royal = Color(0xFF2563EB); // Primary actions, selection
+  static const Color lime = Color(0xFFE0EDFF); // Pale blue highlight (name kept for callers)
+  static const Color onLime = Color(0xFF0B1E3F);
 
   // Status
   static const Color emerald = Color(0xFF1F8A5B); // Success / Verified
@@ -21,32 +23,32 @@ class AppColors {
   static const Color rose = Color(0xFFD64545); // Error / Rejected
 
   // Dark Theme Surfaces (optional theme — light is the default)
-  static const Color bgDark = Color(0xFF121315);
-  static const Color surfaceDark = Color(0xFF1B1C1F);
-  static const Color surfaceElevatedDark = Color(0xFF25262A);
-  static const Color borderDark = Color(0xFF2E2F33);
+  static const Color bgDark = Color(0xFF0A1426);
+  static const Color surfaceDark = Color(0xFF111D33);
+  static const Color surfaceElevatedDark = Color(0xFF1A2742);
+  static const Color borderDark = Color(0xFF24324F);
 
   // Light Theme Surfaces
-  static const Color bgLight = Color(0xFFF4F4F1); // Warm canvas
+  static const Color bgLight = Color(0xFFF4F7FC); // Cool canvas
   static const Color surfaceLight = Color(0xFFFFFFFF); // Surfaces
   static const Color surfaceElevatedLight = Color(
-    0xFFEBEBE6,
+    0xFFE9EEF7,
   ); // Muted fills (fields, avatars, tracks)
-  static const Color borderLight = Color(0xFFE4E4DF); // Hairline dividers
+  static const Color borderLight = Color(0xFFDFE5F0); // Hairline dividers
 
   // Text Neutral Tokens
-  static const Color textDarkPrimary = Color(0xFFF2F2EE);
-  static const Color textDarkSecondary = Color(0xFFA3A5AA);
-  static const Color textDarkMuted = Color(0xFF75777D);
+  static const Color textDarkPrimary = Color(0xFFEEF3FF);
+  static const Color textDarkSecondary = Color(0xFFA6B1C7);
+  static const Color textDarkMuted = Color(0xFF77839C);
 
-  static const Color textLightPrimary = Color(0xFF15171B);
-  static const Color textLightSecondary = Color(0xFF6B6E75);
-  static const Color textLightMuted = Color(0xFF9A9DA3);
+  static const Color textLightPrimary = Color(0xFF0B1E3F);
+  static const Color textLightSecondary = Color(0xFF5B6478);
+  static const Color textLightMuted = Color(0xFF7D869A);
 }
 
 /// Theme-aware tokens that flip between the light and dark palettes above.
-/// `accent` is the ink used for primary actions and selection (near-black in
-/// light, near-white in dark); `highlight` is the lime used sparingly. Status
+/// `accent` is the royal blue used for primary actions and selection (a lighter
+/// blue in dark); `highlight` is the pale blue used sparingly. Status
 /// colors (emerald, amber, rose) stay constant and come from [AppColors].
 class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
   final Color bg;
@@ -87,12 +89,12 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     textPrimary: AppColors.textLightPrimary,
     textSecondary: AppColors.textLightSecondary,
     textMuted: AppColors.textLightMuted,
-    accent: AppColors.ink,
+    accent: AppColors.royal,
     onAccent: Colors.white,
-    accentSoft: Color(0xFFE6E6E0),
+    accentSoft: Color(0xFFE0EDFF),
     highlight: AppColors.lime,
     onHighlight: AppColors.onLime,
-    shadow: Color(0x0F15171B),
+    shadow: Color(0x0F0B1E3F),
   );
 
   static const dark = AppColorsExtension(
@@ -103,10 +105,10 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     textPrimary: AppColors.textDarkPrimary,
     textSecondary: AppColors.textDarkSecondary,
     textMuted: AppColors.textDarkMuted,
-    // Inverted ink: primary actions are near-white with dark labels.
-    accent: AppColors.textDarkPrimary,
+    // A lighter blue keeps primary actions readable on navy.
+    accent: Color(0xFF6B9BFF),
     onAccent: AppColors.ink,
-    accentSoft: Color(0xFF2A2B2F),
+    accentSoft: Color(0xFF1C2D52),
     highlight: AppColors.lime,
     onHighlight: AppColors.onLime,
     shadow: Color(0x40000000),

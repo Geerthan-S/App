@@ -59,7 +59,7 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
             if (snap.hasError) {
               return ErrorView(
                 message: callableErrorMessage(snap.error!, 'Could not load invitations.'),
-                onRetry: () => setState(() => _invites = TeamRepository.myInvitations()),
+                onRetry: () => setState(() { _invites = TeamRepository.myInvitations(); }),
               );
             }
             final invites = snap.data!;

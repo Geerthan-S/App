@@ -99,4 +99,17 @@ export const describeDiscrepancy = (code: DiscrepancyCode, evaluation: ScanEvalu
   }
 };
 
+/**
+ * Why a check-in must be refused: the doctor can start only on site, within
+ * the policy radius of the branch's map pin. Check-out is recorded and flagged.
+ */
+export const checkInBlocker = (evaluation: ScanEvaluation, radiusMeters: number): string | null => {
+  const d = evaluation.discrepancies;
+  if (d.includes('LOCATION_MISSING')) return 'Turn on location: you can start the duty only at the hospital';
+  if (d.includes('MOCK_LOCATION')) return 'Your phone reports a simulated location. Turn it off to start the duty';
+  if (d.includes('FACILITY_LOCATION_UNKNOWN')) return 'The hospital has not placed this branch on the map. Ask them to set the pin, then scan again';
+  if (d.includes('OUTSIDE_RADIUS')) return `You are ${evaluation.distanceMeters} m from the hospital. Start the duty when you are within ${radiusMeters} m`;
+  return null;
+};
+
 export const ATTENDANCE_CODE_PREFIX = 'HFATT1:';

@@ -27,6 +27,8 @@ export type DomainErrorCode =
   | 'FEATURE_DISABLED'
   | 'PREMIUM_REQUIRED'
   | 'ATTENDANCE_CODE_INVALID'
+  | 'NOT_ON_SITE'
+  | 'CANCELLATION_DUE_UNPAID'
   | 'PAYMENT_PROVIDER_NOT_CONFIGURED'
   | 'AI_NOT_CONFIGURED'
   | 'AI_QUOTA_EXCEEDED'
@@ -87,6 +89,8 @@ export class DomainError extends Error {
       case 'FILE_NOT_ALLOWED':
       case 'FEATURE_DISABLED':
       case 'ATTENDANCE_CODE_INVALID':
+      case 'NOT_ON_SITE':
+      case 'CANCELLATION_DUE_UNPAID':
       case 'PAYMENT_PROVIDER_NOT_CONFIGURED':
       case 'AI_NOT_CONFIGURED':
       case 'LENDING_NOT_CONFIGURED':

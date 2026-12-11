@@ -12,7 +12,7 @@ import { db } from './firestoreHelpers';
 
 export const AttendancePolicySchema = z.object({
   /** How far from the facility a scan may be and still count as on site. */
-  radiusMeters: z.number().int().min(50).max(5000),
+  radiusMeters: z.number().int().min(10).max(5000),
   /** Minutes after the shift start before a check-in counts as late. */
   lateToleranceMinutes: z.number().int().min(0).max(240),
   /** Minutes before the shift end before a check-out counts as early. */
@@ -54,6 +54,8 @@ export const PaymentPolicySchema = z.object({
   bankAlertDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/)).max(5),
   /** Last 4 digits of the merchant account; an alert must name it, so another account's alert never counts. */
   bankAccountLast4: z.union([z.literal(''), z.string().regex(/^\d{4}$/)]),
+  /** Days after completion the poster has to pay the doctor; later counts as paid late. */
+  dutyPaymentDueDays: z.number().int().min(0).max(60),
 }).strict();
 export type PaymentPolicy = z.infer<typeof PaymentPolicySchema>;
 
@@ -117,7 +119,7 @@ export type WithdrawalPolicy = z.infer<typeof WithdrawalPolicySchema>;
 export const CompensationTierSchema = z.object({
   /** Applies when at least this many hours remain before the shift starts. */
   minHoursBeforeStart: z.number().min(0).max(720),
-  /** Share of the duty amount owed to the doctor when the poster cancels. */
+  /** Share of the duty amount the cancelling side owes the other side. */
   percent: z.number().min(0).max(100),
 }).strict();
 export type CompensationTier = z.infer<typeof CompensationTierSchema>;
@@ -130,6 +132,8 @@ export const CancellationPolicySchema = z.object({
   responseWindowMinutes: z.number().int().min(10).max(2880),
   /** The answer window never runs later than this before the shift start. */
   closeMinutesBeforeStart: z.number().int().min(0).max(1440),
+  /** Characters the written reason for breaking a confirmed booking needs. */
+  minReasonLength: z.number().int().min(10).max(500),
 }).strict();
 export type CancellationPolicy = z.infer<typeof CancellationPolicySchema>;
 
@@ -179,9 +183,16 @@ export const AiPolicySchema = z.object({
 }).strict();
 export type AiPolicy = z.infer<typeof AiPolicySchema>;
 
+/** Security deposit behind the Assured badge. Held outside the app until an escrow partner is live. */
+export const AssuredPolicySchema = z.object({
+  doctorDepositInr: z.number().min(0).max(100000),
+  posterDepositInr: z.number().min(0).max(500000),
+}).strict();
+export type AssuredPolicy = z.infer<typeof AssuredPolicySchema>;
+
 export const BUSINESS_DEFAULTS = {
   attendance_policy: {
-    radiusMeters: 500,
+    radiusMeters: 10,
     lateToleranceMinutes: 15,
     earlyLeaveToleranceMinutes: 15,
     codeTtlSeconds: 90,
@@ -198,6 +209,7 @@ export const BUSINESS_DEFAULTS = {
     upiPayeeName: 'HealthForce',
     bankAlertDomains: [],
     bankAccountLast4: '',
+    dutyPaymentDueDays: 3,
   } as PaymentPolicy,
   subscription_policy: {
     plans: [
@@ -227,12 +239,13 @@ export const BUSINESS_DEFAULTS = {
   } as WithdrawalPolicy,
   cancellation_policy: {
     compensationTiers: [
+      // Meeting 2026-12-05: half the duty pay when cancelling within a day of the start.
       { minHoursBeforeStart: 24, percent: 0 },
-      { minHoursBeforeStart: 6, percent: 10 },
-      { minHoursBeforeStart: 0, percent: 25 },
+      { minHoursBeforeStart: 0, percent: 50 },
     ],
     responseWindowMinutes: 120,
     closeMinutesBeforeStart: 60,
+    minReasonLength: 30,
   } as CancellationPolicy,
   sos_policy: {
     smsProvider: 'none',
@@ -253,6 +266,7 @@ export const BUSINESS_DEFAULTS = {
     model: 'poster_credit_line',
     grievanceOfficer: { name: '', email: '', phone: '' },
   } as LendingPolicy,
+  assured_policy: { doctorDepositInr: 2000, posterDepositInr: 10000 } as AssuredPolicy,
   ai_policy: {
     model: 'gpt-4o-mini',
     freeQuestions: 1,
@@ -274,6 +288,7 @@ export const BUSINESS_CONFIG_SCHEMAS: Record<BusinessConfigKey, z.ZodObject> = {
   channel_policy: ChannelPolicySchema,
   lending_policy: LendingPolicySchema,
   ai_policy: AiPolicySchema,
+  assured_policy: AssuredPolicySchema,
 };
 
 /** Merges stored fields over the defaults, keeping a default wherever a stored field is invalid. */

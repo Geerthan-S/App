@@ -1,6 +1,7 @@
 /**
  * Floating Bottom Navigation Bar
- * Home / Search / Post / Duties / Profile
+ * Doctors: Home / Search / Post / Duties / Profile
+ * Hospitals: Dashboard / Chats / Team / Settings
  *
  * A solid rounded surface floating above the content with a diffuse shadow.
  * Inactive destinations are muted outline icons; the selected destination
@@ -14,30 +15,40 @@ import '../design_system/app_colors.dart';
 import '../design_system/app_spacing.dart';
 import '../design_system/app_typography.dart';
 
-class _NavDestination {
+class NavDestination {
   final IconData icon;
   final String label;
 
-  const _NavDestination({required this.icon, required this.label});
+  const NavDestination({required this.icon, required this.label});
 }
 
 class AppBottomNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
+  /// Order must match the shell's branches in `app_router.dart`.
+  final List<NavDestination> destinations;
+
   const AppBottomNavBar({
     super.key,
     required this.currentIndex,
     required this.onTap,
+    this.destinations = doctorTabs,
   });
 
-  /// Order must match the shell branches in `app_router.dart`.
-  static const List<_NavDestination> _destinations = [
-    _NavDestination(icon: Icons.home_outlined, label: 'Home'),
-    _NavDestination(icon: Icons.search_outlined, label: 'Search'),
-    _NavDestination(icon: Icons.add_box_outlined, label: 'Post'),
-    _NavDestination(icon: Icons.event_note_outlined, label: 'Duties'),
-    _NavDestination(icon: Icons.person_outline_outlined, label: 'Profile'),
+  static const List<NavDestination> doctorTabs = [
+    NavDestination(icon: Icons.home_outlined, label: 'Home'),
+    NavDestination(icon: Icons.search_outlined, label: 'Search'),
+    NavDestination(icon: Icons.add_box_outlined, label: 'Post'),
+    NavDestination(icon: Icons.event_note_outlined, label: 'Duties'),
+    NavDestination(icon: Icons.person_outline_outlined, label: 'Profile'),
+  ];
+
+  static const List<NavDestination> hospitalTabs = [
+    NavDestination(icon: Icons.dashboard_outlined, label: 'Dashboard'),
+    NavDestination(icon: Icons.chat_bubble_outline, label: 'Chats'),
+    NavDestination(icon: Icons.groups_outlined, label: 'Team'),
+    NavDestination(icon: Icons.settings_outlined, label: 'Settings'),
   ];
 
   @override
@@ -62,7 +73,7 @@ class AppBottomNavBar extends StatelessWidget {
         ),
         child: Row(
           children: List.generate(
-            _destinations.length,
+            destinations.length,
             (index) => Expanded(
               // The selected pill carries a label, so it gets more room.
               flex: index == currentIndex ? 2 : 1,
@@ -75,7 +86,7 @@ class AppBottomNavBar extends StatelessWidget {
   }
 
   Widget _buildNavItem(AppColorsExtension colors, int index) {
-    final destination = _destinations[index];
+    final destination = destinations[index];
     final bool isActive = index == currentIndex;
 
     return Semantics(

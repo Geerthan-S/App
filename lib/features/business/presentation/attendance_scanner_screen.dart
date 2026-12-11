@@ -1,6 +1,7 @@
 // Doctor scans the hospital's check-in / check-out QR code. The phone's
 // location is read at the moment of scanning and sent with the code; the server
-// compares it with the hospital branch and the agreed shift times.
+// compares it with the hospital branch and the agreed shift times. Check-in is
+// refused unless the phone is within the on-site radius of the branch's pin.
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
@@ -39,7 +40,7 @@ class _AttendanceScannerScreenState extends State<AttendanceScannerScreen> {
     super.dispose();
   }
 
-  /// Current position, or null when location is off or refused (the scan is still recorded and flagged).
+  /// Current position, or null when location is off or refused (check-in is then refused; check-out is flagged).
   Future<Map<String, dynamic>?> _location() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return null;

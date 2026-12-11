@@ -30,6 +30,7 @@ import { ReservationReads, applyRelease, assignmentEvent, readReservation } from
 import { toPaise } from '../payments/charges';
 import { orderRef, stageLedger, transitionOrder } from '../payments/orders';
 import { posterStatsRef } from '../lastMinute/posterStats';
+import { stageCancellationDue } from './cancellationDues';
 import { CANCELLATION_REASONS, CancellationSide, policyCompensationPaise, respondByMs } from './cancellationRules';
 
 /** Requests that still need someone to act. A declined request waits for staff. */
@@ -91,7 +92,17 @@ const readBooking = async (tx: Transaction, assignmentId: string, correlationId:
 /** Cancels the booking and splits its payment. Returns what happens to the compensation. */
 const cancelBooking = (
   tx: Transaction, assignmentId: string, booking: BookingReads,
-  input: { requestId: string; requestedBy: CancellationSide; reasonCode: string; compensationPaise: number; cancelledBy: string; actorId: string; actorRole: string }
+  input: { requestId: string; requestedBy: CancellationSide; reasonCode: string; note?: string | null; compensationPaise: number; cancelledBy: string; actorId: string; actorRole: string }
+): 'due' | 'none' | 'not_collected' => {
+  const status = settleBooking(tx, assignmentId, booking, input);
+  // Not held by the platform: the canceller owes it directly to the other side.
+  if (status === 'not_collected') stageCancellationDue(tx, assignmentId, booking.asg, input.requestedBy, input.compensationPaise);
+  return status;
+};
+
+const settleBooking = (
+  tx: Transaction, assignmentId: string, booking: BookingReads,
+  input: { requestId: string; requestedBy: CancellationSide; reasonCode: string; note?: string | null; compensationPaise: number; cancelledBy: string; actorId: string; actorRole: string }
 ): 'due' | 'none' | 'not_collected' => {
   const { asg, asgSnap, reads, order } = booking;
   tx.update(asgSnap.ref, {
@@ -99,6 +110,9 @@ const cancelBooking = (
     cancelledAt: nowTimestamp(),
     cancelledBy: input.cancelledBy,
     cancellationReason: input.reasonCode.toUpperCase(),
+    cancellationReasonCode: input.reasonCode.toLowerCase(),
+    // Private: the two sides and staff read it on the booking, never on a profile.
+    cancellationNote: input.note ?? null,
     cancelledConfirmedBy: input.requestedBy,
     version: (asg.version ?? 0) + 1,
     updatedAt: nowTimestamp(),
@@ -117,7 +131,8 @@ const cancelBooking = (
   const ledgerDetails = { reason: 'MUTUAL_CANCELLATION', cancellationRequestId: input.requestId };
   // A fee-only order holds none of the doctor's pay, so the fee is refunded and
   // the compensation is settled between the two sides, as when nothing was paid.
-  if (order?.status === 'paid' && !(Number(order.breakdown?.passThroughPaise) > 0)) {
+  // A cancelling doctor's fee is owed to the poster, so the poster's money goes back whole.
+  if (order?.status === 'paid' && (input.requestedBy === 'doctor' || !(Number(order.breakdown?.passThroughPaise) > 0))) {
     transitionOrder(tx, orderId, 'refund_due', {
       kind: 'refund_due', amountPaise: order.totalPaise, actorId: input.actorId, details: ledgerDetails,
     }, { refundAmountPaise: order.totalPaise, compensationPaise: 0 });
@@ -145,7 +160,7 @@ const cancelBooking = (
 const RequestSchema = z.object({
   assignmentId: DocIdSchema,
   reasonCode: z.string().regex(/^[a-z0-9_]{2,40}$/),
-  details: z.string().trim().max(500).optional(),
+  details: z.string().trim().max(500),
   offeredCompensationInr: z.number().min(0).max(10_000_000).optional(),
 });
 
@@ -153,10 +168,13 @@ export const requestAssignmentCancellation = domainCall('requestAssignmentCancel
   const uid = requireAuth(request);
   const correlationId = sanitizeCorrelationId(request.data?.correlationId);
   const parsed = RequestSchema.safeParse(request.data);
-  if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Choose a reason', correlationId);
+  if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Choose a reason and write why', correlationId);
   const { assignmentId, reasonCode, details, offeredCompensationInr } = parsed.data;
   await requireEnabled(correlationId);
   const policy = await getBusinessConfig('cancellation_policy');
+  if (details.length < policy.minReasonLength) {
+    throw new DomainError('VALIDATION_FAILED', `Write at least ${policy.minReasonLength} characters about why you are cancelling`, correlationId);
+  }
   const ref = db().collection('cancellationRequests').doc();
 
   const result = await db().runTransaction(async tx => {
@@ -181,9 +199,6 @@ export const requestAssignmentCancellation = domainCall('requestAssignmentCancel
     const dutyAmountPaise = toPaise(Number(asg.termsSnapshot.amount ?? 0));
     const policyPaise = policyCompensationPaise(side, dutyAmountPaise, startAt, policy, nowMs);
     const offeredPaise = offeredCompensationInr === undefined ? policyPaise : toPaise(offeredCompensationInr);
-    if (side === 'doctor' && offeredPaise > 0) {
-      throw new DomainError('VALIDATION_FAILED', 'Only the hospital offers compensation', correlationId);
-    }
     if (offeredPaise < policyPaise) {
       throw new DomainError('VALIDATION_FAILED', `Compensation must be at least ₹${(policyPaise / 100).toFixed(2)}`, correlationId);
     }
@@ -292,7 +307,7 @@ export const respondToCancellation = domainCall('respondToCancellation', async (
     }
 
     const compensationStatus = cancelBooking(tx, req.assignmentId, booking, {
-      requestId, requestedBy: req.requestedBy, reasonCode: req.reasonCode, compensationPaise: req.offeredCompensationPaise,
+      requestId, requestedBy: req.requestedBy, reasonCode: req.reasonCode, note: req.details ?? null, compensationPaise: req.offeredCompensationPaise,
       cancelledBy: 'mutual_agreement', actorId: uid, actorRole,
     });
     tx.update(asgSnap.ref, { 'cancellation.status': 'accepted' });
@@ -412,7 +427,7 @@ export const resolveCancellationRequest = domainCall('resolveCancellationRequest
       const booking = await readBooking(tx, req.assignmentId, correlationId);
       const compensationPaise = decision === 'cancel_with_policy_fee' ? Number(req.policyCompensationPaise) : 0;
       status = cancelBooking(tx, req.assignmentId, booking, {
-        requestId, requestedBy: req.requestedBy, reasonCode: req.reasonCode, compensationPaise,
+        requestId, requestedBy: req.requestedBy, reasonCode: req.reasonCode, note: req.details ?? null, compensationPaise,
         cancelledBy: 'staff_decision', actorId: staffUid, actorRole: staffRoleOf(request),
       });
       tx.update(booking.asgSnap.ref, { 'cancellation.status': 'resolved' });

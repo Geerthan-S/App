@@ -18,11 +18,11 @@ export const compensationPercent = (tiers: CompensationTier[], startAtIso: strin
   return (sorted.find(t => hours >= t.minHoursBeforeStart) ?? sorted[sorted.length - 1]).percent;
 };
 
-/** What the policy owes the doctor. Only a cancelling poster owes compensation. */
+/** What the cancelling side owes the other side. The same rule applies to doctor and poster. */
 export const policyCompensationPaise = (
-  side: CancellationSide, dutyAmountPaise: number, startAtIso: string, policy: CancellationPolicy, nowMs = Date.now()
+  _side: CancellationSide, dutyAmountPaise: number, startAtIso: string, policy: CancellationPolicy, nowMs = Date.now()
 ): number =>
-  side === 'doctor' ? 0 : Math.round((dutyAmountPaise * compensationPercent(policy.compensationTiers, startAtIso, nowMs)) / 100);
+  Math.round((dutyAmountPaise * compensationPercent(policy.compensationTiers, startAtIso, nowMs)) / 100);
 
 /** The response window or the close time before the shift, whichever comes first. */
 export const respondByMs = (startAtIso: string, policy: CancellationPolicy, nowMs = Date.now()): number =>

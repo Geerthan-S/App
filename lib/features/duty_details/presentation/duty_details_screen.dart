@@ -109,6 +109,7 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
     final start = parseIsoLocal(duty['startAtIso']);
 
     showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -382,39 +383,6 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
     final duty = widget.duty;
     final status = duty['status'] as String? ?? 'published';
 
-    if (_hasApplied) {
-      return Row(
-        children: [
-          const Icon(
-            Icons.check_circle_outline,
-            color: AppColors.emerald,
-            size: 26,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Application submitted',
-                  style: AppTypography.headingSmall(colors.textPrimary),
-                ),
-                Text(
-                  'Awaiting hospital review and selection.',
-                  style: AppTypography.bodySmall(colors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          TextButton.icon(
-            icon: const Icon(Icons.chat_bubble_outline, size: 18),
-            label: const Text('Message'),
-            onPressed: _messageHospital,
-          ),
-        ],
-      );
-    }
-
     // Opened from My Duties: the doctor already holds an assignment for this
     // duty, so show its state instead of an Apply action.
     if (status != 'published') {
@@ -429,11 +397,43 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
             ),
           ),
           StatusBadge(status: status),
-          const SizedBox(width: 4),
-          IconButton(
-            tooltip: 'Message hospital',
-            icon: const Icon(Icons.chat_bubble_outline, size: 20),
-            onPressed: _messageHospital,
+          // Chat is open only for an agreed booking (until a day after the shift).
+          if (const {'confirmed', 'in_progress', 'completed'}.contains(status)) ...[
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: 'Message hospital',
+              icon: const Icon(Icons.chat_bubble_outline, size: 20),
+              onPressed: _messageHospital,
+            ),
+          ],
+        ],
+      );
+    }
+
+    if (_hasApplied) {
+      return Row(
+        children: [
+          const Icon(
+            Icons.check_circle_outline,
+            color: AppColors.emerald,
+            size: 26,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Application submitted',
+                  style: AppTypography.headingSmall(colors.textPrimary),
+                ),
+                Text(
+                  'Awaiting hospital review and selection.',
+                  style: AppTypography.bodySmall(colors.textSecondary),
+                ),
+              ],
+            ),
           ),
         ],
       );
@@ -469,6 +469,17 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
         ),
       ],
     );
+  }
+
+  /// Opens the poster's profile; Accept there starts the application.
+  Future<void> _openPosterProfile() async {
+    final duty = widget.duty;
+    final canApply = (duty['status'] ?? 'published') == 'published' && !_hasApplied;
+    final accepted = await context.push<bool>('/hospital-info', extra: {
+      'organizationId': duty['organizationId'] as String,
+      if (canApply) 'acceptLabel': 'Accept this duty',
+    });
+    if (accepted == true && mounted && canApply) _showApplicationModal();
   }
 
   @override
@@ -517,8 +528,8 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
           if ((duty['organizationId'] as String? ?? '').isNotEmpty)
             IconButton(
               icon: const Icon(Icons.local_hospital_outlined),
-              tooltip: 'Hospital profile',
-              onPressed: () => context.push('/hospital-info', extra: {'organizationId': duty['organizationId'] as String}),
+              tooltip: 'Poster profile',
+              onPressed: _openPosterProfile,
             ),
           IconButton(
             icon: const Icon(Icons.translate_outlined),
@@ -592,11 +603,20 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
                   Row(
                     children: [
                       Flexible(
-                        child: Text(
-                          duty['facilityName'] as String? ?? '—',
-                          style: AppTypography.headingLarge(
-                            colors.textPrimary,
-                          ).copyWith(fontSize: 19),
+                        child: InkWell(
+                          onTap: (duty['organizationId'] as String? ?? '').isEmpty
+                              ? null
+                              : _openPosterProfile,
+                          child: Text(
+                            duty['facilityName'] as String? ?? '—',
+                            style: AppTypography.headingLarge(
+                              colors.textPrimary,
+                            ).copyWith(
+                              fontSize: 19,
+                              decoration: TextDecoration.underline,
+                              decorationStyle: TextDecorationStyle.dotted,
+                            ),
+                          ),
                         ),
                       ),
                       if (duty['isVerifiedOrg'] == true) ...[

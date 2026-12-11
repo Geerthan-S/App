@@ -16,6 +16,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'main_scaffold.dart';
+import 'app_bottom_nav_bar.dart';
+import '../../features/hospital/presentation/current_hospital.dart';
 import 'onboarding_gate.dart';
 import '../logging/app_logger.dart';
 import '../errors/error_screens.dart';
@@ -153,10 +155,6 @@ final appRouter = GoRouter(
       builder: (context, state) => const DoctorOnboardingScreen(),
     ),
     GoRoute(
-      path: '/hospital-dashboard',
-      builder: (context, state) => const HospitalDashboardScreen(),
-    ),
-    GoRoute(
       path: '/hospital-profile',
       builder: (context, state) => const HospitalProfileScreen(),
     ),
@@ -285,7 +283,12 @@ final appRouter = GoRouter(
         final orgId = extra is Map<String, dynamic>
             ? extra['organizationId'] as String?
             : null;
-        return HospitalInfoScreen(organizationId: orgId);
+        return HospitalInfoScreen(
+          organizationId: orgId,
+          acceptLabel: extra is Map<String, dynamic>
+              ? extra['acceptLabel'] as String?
+              : null,
+        );
       },
     ),
     GoRoute(
@@ -315,6 +318,38 @@ final appRouter = GoRouter(
     // in My Duties, so old links land there.
     GoRoute(path: '/applications', redirect: (context, state) => '/messages'),
     GoRoute(path: '/assignments', redirect: (context, state) => '/messages'),
+
+    // Hospital workspace: Dashboard / Chats / Team / Settings.
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          MainScaffold(navigationShell: navigationShell, destinations: AppBottomNavBar.hospitalTabs),
+      branches: [
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/hospital-dashboard', builder: (context, state) => const HospitalDashboardScreen()),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/hospital-chats',
+            builder: (context, state) => HospitalTab(
+              title: 'Chats',
+              builder: (h) => ChatsScreen(key: ValueKey(h.id), organizationId: h.id, organizationName: h.name),
+            ),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/hospital-members',
+            builder: (context, state) => HospitalTab(
+              title: 'Team',
+              builder: (h) => TeamScreen(key: ValueKey(h.id), organizationId: h.id, organizationName: h.name),
+            ),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/hospital-settings', builder: (context, state) => const SettingsScreen()),
+        ]),
+      ],
+    ),
 
     // Stateful Nested Shell for Main Bottom Navigation
     // Home / Search / Post (/add-post) / Duties (/messages, My Duties) / Profile

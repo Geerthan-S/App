@@ -25,6 +25,9 @@ class ChatThread {
   final Map<String, int> unread;
   final bool isDemo;
 
+  /// Set by the server: a day after the pair's last agreed shift ends.
+  final DateTime? openUntil;
+
   const ChatThread({
     required this.id,
     required this.organizationId,
@@ -37,6 +40,7 @@ class ChatThread {
     this.lastAt,
     this.unread = const {},
     this.isDemo = false,
+    this.openUntil,
   });
 
   factory ChatThread.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -55,8 +59,12 @@ class ChatThread {
       lastAt: (last?['at'] as Timestamp?)?.toDate() ?? (d['updatedAt'] as Timestamp?)?.toDate(),
       unread: unread,
       isDemo: d['isDemo'] == true,
+      openUntil: DateTime.tryParse(d['openUntil'] as String? ?? ''),
     );
   }
+
+  /// Messages can be sent only while an agreed booking keeps the thread open.
+  bool get isOpen => isDemo || (openUntil?.isAfter(DateTime.now()) ?? false);
 
   /// The other party's name, as the viewer sees it.
   String counterpartName(ChatSide viewer) => viewer == ChatSide.doctor ? organizationName : doctorName;

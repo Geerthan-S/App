@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'review_sheet.dart' show lowRatingReasons;
 import 'package:go_router/go_router.dart';
+import '../../../core/widgets/ui_kit.dart' show AssuredBadge;
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
@@ -11,7 +13,9 @@ import 'track_record.dart';
 
 class HospitalInfoScreen extends StatefulWidget {
   final String? organizationId;
-  const HospitalInfoScreen({super.key, this.organizationId});
+  /// Set when opened from a duty: shows Accept / Call, and Accept pops `true`.
+  final String? acceptLabel;
+  const HospitalInfoScreen({super.key, this.organizationId, this.acceptLabel});
 
   @override
   State<HospitalInfoScreen> createState() => _HospitalInfoScreenState();
@@ -41,6 +45,15 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
       profile = null;
     }
     if (!mounted) return;
+    // A solo practice is one doctor: show their doctor profile instead.
+    final soloDoctorId = profile?['soloDoctorId'] as String?;
+    if (soloDoctorId != null) {
+      final accepted = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => DoctorPublicProfileScreen(doctorId: soloDoctorId, acceptLabel: widget.acceptLabel),
+      ));
+      if (mounted) Navigator.of(context).pop(accepted);
+      return;
+    }
     setState(() {
       _org = profile == null
           ? null
@@ -60,6 +73,9 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(title: Text('Hospital Profile')),
+      bottomNavigationBar: widget.acceptLabel == null || _org == null
+          ? null
+          : ProfileDecisionBar(acceptLabel: widget.acceptLabel!),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -153,6 +169,12 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
                               colors.textSecondary,
                             ),
                           ),
+                          if (memberSinceLabel(org['memberSince']) != null)
+                            Text(
+                              memberSinceLabel(org['memberSince'])!,
+                              style: AppTypography.bodySmall(colors.textSecondary),
+                            ),
+                          if (org['assured'] == true) const AssuredBadge(),
                         ],
                       ),
                     ),
@@ -180,7 +202,11 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          TrackRecordCard(trackRecord: org['trackRecord'] as Map?),
+          TrackRecordCard(
+            trackRecord: org['trackRecord'] as Map?,
+            side: 'organization',
+            id: widget.organizationId,
+          ),
           const SizedBox(height: AppSpacing.md),
 
           Text(
@@ -242,6 +268,13 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
                             ),
                           ],
                         ),
+                        if (lowRatingReasons[r['lowRatingReason']] != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            lowRatingReasons[r['lowRatingReason']]!,
+                            style: AppTypography.labelBold(AppColors.rose),
+                          ),
+                        ],
                         const SizedBox(height: 4),
                         Text(
                           r['comment'] as String,

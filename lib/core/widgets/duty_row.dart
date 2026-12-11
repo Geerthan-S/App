@@ -1,12 +1,12 @@
 /**
  * Duty Row
  * Shared list row for a duty — used by Home, Search and the Marketplace.
- * Date on the left, hospital / specialty / timing in the middle, pay on the
- * right. Rows are flat and separated by dividers (see [DutyList]); tapping
- * opens Duty Details.
+ * A card that matches the home offer card at 75% scale; tapping opens Duty
+ * Details.
  */
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import '../design_system/app_colors.dart';
 import '../design_system/app_typography.dart';
@@ -23,103 +23,163 @@ class DutyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final specialty = duty['specialtyName'] as String? ?? '';
+    final department = duty['department'] as String? ?? '';
     final city = duty['city'] as String? ?? '';
     final distance = duty['distanceKm'];
     final remaining = (duty['remainingHeadcount'] as num?)?.toInt() ?? 1;
     final status = duty['status'] as String? ?? 'published';
-    final details = [
-      shiftTimingLabel(duty),
+    final start = parseIsoLocal(duty['startAtIso']);
+    final subtitle = [
+      specialty,
+      department,
+    ].where((s) => s.isNotEmpty).join(' · ');
+    final rating = duty['posterRating'] as num?;
+    final place = [
       if (city.isNotEmpty) city,
       if (distance != null) '$distance km',
-    ].where((s) => s.isNotEmpty).join(' · ');
+      if (rating != null) '★ ${rating.toStringAsFixed(1)}',
+    ].join(' · ');
+    final muted = colors.textSecondary;
 
-    return InkWell(
-      onTap: () => context.push('/duty-details', extra: duty),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DateBlock(date: parseIsoLocal(duty['startAtIso'])),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    // The home offer card scaled to 75%: same layout, smaller type and padding.
+    return Material(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/duty-details', extra: duty),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          duty['facilityName'] as String? ?? '—',
-                          style: AppTypography.headingSmall(colors.textPrimary),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (duty['isVerifiedOrg'] == true) ...[
-                        const SizedBox(width: 5),
-                        const VerifiedMark(size: 14),
-                      ],
-                    ],
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: status != 'published'
+                          ? StatusBadge(status: status)
+                          : Text(
+                              remaining == 1
+                                  ? '1 slot left'
+                                  : '$remaining slots',
+                              style: AppTypography.labelBold(
+                                remaining == 1 ? AppColors.amber : muted,
+                              ).copyWith(fontSize: 11),
+                            ),
+                    ),
                   ),
-                  const SizedBox(height: 3),
-                  if (specialty.isNotEmpty)
+                  if (start != null)
                     Text(
-                      specialty,
+                      DateFormat('d MMM').format(start),
                       style: AppTypography.bodySmall(
-                        colors.textSecondary,
-                      ).copyWith(fontSize: 12.5),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                        muted,
+                      ).copyWith(fontSize: 11.5),
                     ),
-                  if (details.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      details,
-                      style: AppTypography.bodySmall(
-                        colors.textSecondary,
-                      ).copyWith(fontSize: 12.5),
-                      maxLines: 1,
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      duty['facilityName'] as String? ?? '—',
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: AppTypography.headingLarge(
+                        colors.textPrimary,
+                      ).copyWith(fontSize: 15),
                     ),
-                  ],
-                  // Feeds only list published duties, so status is shown
-                  // only when a duty is in some other state.
-                  if (status != 'published') ...[
-                    const SizedBox(height: 6),
-                    StatusBadge(status: status),
+                  ),
+                  if (duty['isVerifiedOrg'] == true) ...[
+                    const SizedBox(width: 5),
+                    const VerifiedMark(size: 13),
                   ],
                 ],
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
+              if (subtitle.isNotEmpty || place.isNotEmpty) ...[
+                const SizedBox(height: 2),
                 Text(
-                  formatInr(duty['amount']),
-                  style: AppTypography.amount(colors.textPrimary),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  remaining == 1 ? '1 slot left' : '$remaining slots',
-                  style: remaining == 1
-                      ? AppTypography.bodySmall(
-                          AppColors.amber,
-                        ).copyWith(fontWeight: FontWeight.w600)
-                      : AppTypography.bodySmall(colors.textSecondary),
+                  [subtitle, place].where((s) => s.isNotEmpty).join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodySmall(muted).copyWith(fontSize: 11.5),
                 ),
               ],
-            ),
-          ],
+              const SizedBox(height: 12),
+              Divider(height: 1, color: colors.border),
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _Fact(label: 'Pay', value: formatInr(duty['amount'])),
+                  const SizedBox(width: 18),
+                  Flexible(
+                    child: _Fact(label: 'Shift', value: shiftTimingLabel(duty)),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.accent,
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.radiusPill,
+                      ),
+                    ),
+                    child: Text(
+                      'View duty',
+                      style: AppTypography.labelBold(
+                        colors.onAccent,
+                      ).copyWith(fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A non-scrolling column of [DutyRow]s separated by hairline dividers, for
-/// embedding inside an outer scroll view.
+class _Fact extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _Fact({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: AppTypography.bodySmall(
+            colors.textSecondary,
+          ).copyWith(fontSize: 10),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.amount(colors.textPrimary, fontSize: 12.5),
+        ),
+      ],
+    );
+  }
+}
+
+/// A non-scrolling column of [DutyRow] cards, for embedding inside an outer
+/// scroll view.
 class DutyList extends StatelessWidget {
   final List<Map<String, dynamic>> duties;
 
@@ -127,11 +187,10 @@ class DutyList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     return Column(
       children: [
         for (var i = 0; i < duties.length; i++) ...[
-          if (i > 0) Divider(height: 1, color: colors.border),
+          if (i > 0) const SizedBox(height: 10),
           DutyRow(duty: duties[i]),
         ],
       ],

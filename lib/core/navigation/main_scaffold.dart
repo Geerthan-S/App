@@ -9,8 +9,9 @@ import 'app_bottom_nav_bar.dart';
 
 class MainScaffold extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
+  final List<NavDestination> destinations;
 
-  const MainScaffold({super.key, required this.navigationShell});
+  const MainScaffold({super.key, required this.navigationShell, this.destinations = AppBottomNavBar.doctorTabs});
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +20,7 @@ class MainScaffold extends StatelessWidget {
       body: navigationShell,
       bottomNavigationBar: AppBottomNavBar(
         currentIndex: navigationShell.currentIndex,
+        destinations: destinations,
         onTap: (index) {
           navigationShell.goBranch(
             index,

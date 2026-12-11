@@ -1,5 +1,6 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import '../../doctor_profile/presentation/review_sheet.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/design_system/app_colors.dart';
@@ -16,6 +17,7 @@ import '../../business/data/cancellation_repository.dart' show BookingSide;
 import '../../business/presentation/attendance_scanner_screen.dart';
 import '../../business/presentation/booking_cancellation.dart';
 import '../../business/presentation/booking_financing.dart';
+import '../../business/presentation/duty_pay_panel.dart';
 import '../../safety/presentation/sos_button.dart';
 
 class MessagesScreen extends StatelessWidget {
@@ -114,6 +116,7 @@ class MessagesScreen extends StatelessWidget {
               ),
               children: [
                 header,
+                const CancellationDuesCard(),
                 for (final entry in sections.entries)
                   if (entry.value.isNotEmpty) ...[
                     Padding(
@@ -372,127 +375,15 @@ class _AssignmentTileState extends State<_AssignmentTile> {
     }
   }
 
-  void _showReviewModal(BuildContext context) {
-    final commentCtrl = TextEditingController();
-    int selectedRating = 0;
-    bool submitting = false;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (bCtx, setSheet) {
-          return Padding(
-            padding: EdgeInsets.only(
-              left: AppSpacing.gutter,
-              right: AppSpacing.gutter,
-              top: 0,
-              bottom: MediaQuery.of(bCtx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SheetHeader(
-                    title: 'Review hospital',
-                    subtitle:
-                        'How was your experience at ${widget.assignment['facilityName']}?',
-                    onClose: () => Navigator.pop(ctx),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(
-                      5,
-                      (i) => IconButton(
-                        tooltip: i == 0 ? '1 star' : '${i + 1} stars',
-                        icon: Icon(
-                          i < selectedRating
-                              ? Icons.star_rounded
-                              : Icons.star_border_rounded,
-                          color: AppColors.amber,
-                          size: 36,
-                        ),
-                        onPressed: () => setSheet(() => selectedRating = i + 1),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    controller: commentCtrl,
-                    maxLines: 3,
-                    maxLength: 500,
-                    decoration: const InputDecoration(
-                      hintText: 'Share your experience at this hospital...',
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppButton(
-                    label: 'Submit Review',
-                    isLoading: submitting,
-                    onPressed: selectedRating > 0
-                        ? () async {
-                            if (commentCtrl.text.trim().isEmpty) return;
-                            setSheet(() => submitting = true);
-                            try {
-                              await DoctorRepository.submitReview(
-                                targetId:
-                                    widget.assignment['organizationId']
-                                        as String,
-                                targetType: 'organization',
-                                assignmentId:
-                                    widget.assignment['assignmentId'] as String,
-                                rating: selectedRating,
-                                comment: commentCtrl.text.trim(),
-                              );
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: AppColors.emerald,
-                                    content: Text(
-                                      'Review submitted successfully.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            } on FirebaseFunctionsException catch (e) {
-                              setSheet(() => submitting = false);
-                              final msg =
-                                  e.domainCode == 'APPLICATION_ALREADY_EXISTS'
-                                  ? 'You already reviewed this assignment.'
-                                  : e.message ?? 'Review failed. Try again.';
-                              if (ctx.mounted) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: AppColors.rose,
-                                    content: Text(msg),
-                                  ),
-                                );
-                              }
-                            } catch (_) {
-                              setSheet(() => submitting = false);
-                              if (ctx.mounted) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  const SnackBar(
-                                    backgroundColor: AppColors.rose,
-                                    content: Text('Review failed. Try again.'),
-                                  ),
-                                );
-                              }
-                            }
-                          }
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+  void _showReviewModal(BuildContext context) => showReviewSheet(
+    context,
+    title: 'Review hospital',
+    subtitle: 'How was your experience at ${widget.assignment['facilityName']}?',
+    hint: 'Share your experience at this hospital...',
+    targetId: widget.assignment['organizationId'] as String,
+    targetType: 'organization',
+    assignmentId: widget.assignment['assignmentId'] as String,
+  );
 
   void _openAssignment(BuildContext context) {
     final dutyId = widget.assignment['dutyId'] as String?;
@@ -664,6 +555,15 @@ class _AssignmentTileState extends State<_AssignmentTile> {
                 child: BookingFinancing(
                   assignmentId: widget.assignment['assignmentId'] as String,
                   status: status,
+                  side: BookingSide.doctor,
+                ),
+              ),
+
+            // Pay status and overtime
+            if (isConfirmed || isCompleted || status == 'in_progress')
+              _ActionIndent(
+                child: DutyPayPanel(
+                  assignmentId: widget.assignment['assignmentId'] as String,
                   side: BookingSide.doctor,
                 ),
               ),

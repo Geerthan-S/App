@@ -1,5 +1,32 @@
 # Implementation Status Matrix
 
+## 5 Dec 2026 requirements build (2026-12-11)
+
+Plan and per-requirement detail: `docs/product/requirements-2026-12-05-plan.md`. Not committed, not deployed.
+Tests: backend 40 suites / 354 tests pass on the emulator; Flutter 32 pass; `flutter analyze` adds no new warnings.
+
+- `IMPLEMENTED LOCALLY`: profile review screen: member since, posted / completed / cancelled counts, standing,
+  per-duty history (`getProfileHistory`), payment outcome per duty, Accept / Call bar (phone shared only after confirmation).
+- `IMPLEMENTED LOCALLY`: reviews: stars, three short questions per side, low-rating reason, optional comment,
+  one review per booking and side, `ratingStats/{id}`; poster average copied onto open duties (`posterRating`).
+- `IMPLEMENTED LOCALLY`: cancellations: written reason of `minReasonLength` (default 30) characters, the same
+  penalty tiers for both sides (default 50% inside 24 h), unpaid fee blocks applying and publishing
+  (`cancellationDues`), creditor confirms, staff waive or settle from a deposit.
+- `IMPLEMENTED LOCALLY`: duty pay: due `dutyPaymentDueDays` (default 3) after completion, poster marks paid,
+  doctor confirms, "Paid N days late"; overtime proposed by one side and agreed by the other.
+- `IMPLEMENTED LOCALLY`: timing report per booking (check-in / check-out vs the shift, hours worked); search filters
+  for minimum rating and distance, sort by soonest / nearest / top rated.
+- `IMPLEMENTED LOCALLY`: private misconduct reports (`reportDutyMisconduct`), only the two parties of a confirmed booking,
+  staff queue only, safety categories marked high priority.
+- `IMPLEMENTED LOCALLY` behind `assured_enabled` (off): Assured badge from a staff-recorded deposit
+  (`recordAssuredDeposit`, `settleDueFromDeposit`, `assured_policy`).
+- `BLOCKED_EXTERNAL`: holding deposits or duty pay in escrow needs a Razorpay Route (or similar) agreement and legal
+  sign-off. Prime is bought through the existing Razorpay / UPI orders; Google Play may require Play Billing for an
+  in-app digital subscription: check before switching `premium_enabled` on in the Play build.
+- `IMPLEMENTED LOCALLY`: admin: Data Exports (super admin, step-up, audited, fixed columns, formula-safe CSV), Leads,
+  Fees & Deposits, college and coaching-centre organization types, new settings fields.
+- `PROPOSED`: three UI palettes in the plan doc; none applied.
+
 ## Safeguard and documentation remediation (2026-11-22)
 
 - `IMPLEMENTED LOCALLY`: production environment now enables staff MFA, App Check,

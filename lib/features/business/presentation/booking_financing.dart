@@ -176,6 +176,7 @@ class _FinancingCardState extends State<_FinancingCard> {
             AppButton(
               label: 'Review the Key Fact Statement',
               onPressed: () => showModalBottomSheet<void>(
+                useRootNavigator: true,
                 context: context,
                 isScrollControlled: true,
                 useSafeArea: true,

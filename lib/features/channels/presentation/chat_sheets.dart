@@ -18,6 +18,7 @@ import '../domain/chat_models.dart';
 import 'channel_screen.dart' show openDirectChat;
 
 Future<T?> _sheet<T>(BuildContext context, Widget child) => showModalBottomSheet<T>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -153,7 +154,7 @@ class _SearchMessagesSheetState extends State<SearchMessagesSheet> {
             textInputAction: TextInputAction.search,
             decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Words in the message'),
             onSubmitted: (q) {
-              if (q.trim().length >= 2) setState(() => _results = ChannelRepository.search(widget.chat, q.trim()));
+              if (q.trim().length >= 2) setState(() { _results = ChannelRepository.search(widget.chat, q.trim()); });
             },
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -245,7 +246,7 @@ class _MembersSheetState extends State<MembersSheet> {
   Future<void> _run(Future<void> Function() action, String failure) async {
     try {
       await action();
-      if (mounted) setState(() => _members = _load());
+      if (mounted) setState(() { _members = _load(); });
     } catch (e) {
       if (mounted) _error(context, e, failure);
     }

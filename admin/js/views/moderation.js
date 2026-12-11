@@ -3,7 +3,7 @@
 import { h, icon, badge, fmtRelative, fmtDateTime, humanize, add } from '../core/dom.js';
 import { actionDialog, card, cellMain, dl, pageHead, table, toast } from '../core/ui.js';
 import { invoke } from '../core/session.js';
-import { openDoctor, openDuty } from './directory.js';
+import { openDoctor, openDuty, openOrganization } from './directory.js';
 
 const ACTIONS = {
   duty: [
@@ -14,6 +14,11 @@ const ACTIONS = {
     ['warn_user', 'Record warning', 'Records a warning on the audit trail. The person is not notified automatically.'],
     ['suspend_user', 'Suspend account', 'Blocks every platform action and signs the person out of all devices. Reinstate from Doctors.'],
     ['dismiss', 'Dismiss report', 'Closes the report with no change to the account.'],
+  ],
+  // Misconduct reports about a hospital or solo practice. Suspend it from Hospitals.
+  organization: [
+    ['warn_user', 'Record warning', 'Records a warning on the audit trail. Suspend the organization from Hospitals if needed.'],
+    ['dismiss', 'Dismiss report', 'Closes the report with no change to the organization.'],
   ],
 };
 
@@ -26,17 +31,21 @@ function resolveReport(report, onDone) {
   updateHint();
 
   const extra = h('div', {},
+    report.kind === 'misconduct'
+      ? h('p', { class: 'hint' }, `Private misconduct report from the ${report.reporterSide} of booking ${report.assignmentId}. Never shown to the reported side.`)
+      : null,
     dl([['Target', `${humanize(report.targetType)} · ${report.targetId}`], ['Reason', report.reason],
       ['Reported by', report.reporterId], ['Reported', fmtDateTime(report.createdAt)]]),
     report.details ? h('p', { class: 'muted section-gap' }, report.details) : null,
     h('div', { class: 'section-gap' },
       h('button', { class: 'btn btn-secondary btn-sm', type: 'button',
-        onclick: () => (report.targetType === 'duty' ? openDuty(report.targetId) : openDoctor(report.targetId)) },
+        onclick: () => (report.targetType === 'duty' ? openDuty(report.targetId)
+          : report.targetType === 'organization' ? openOrganization(report.targetId) : openDoctor(report.targetId)) },
       icon('external', 'icon-sm'), `Open ${report.targetType}`)),
     h('div', { class: 'field section-gap' }, h('label', {}, 'Action'), select, hint));
 
   return actionDialog({
-    title: report.targetType === 'duty' ? 'Reported duty' : 'Reported user',
+    title: report.kind === 'misconduct' ? 'Misconduct report' : report.targetType === 'duty' ? 'Reported duty' : 'Reported user',
     extra, confirmLabel: 'Apply action', reasonPlaceholder: 'e.g. SPAM_LISTING',
     onConfirm: v => invoke('submitModerationAction', { reportId: report.reportId, action: select.value, ...v }),
   }).then(result => { if (result) { toast('Action applied and recorded.'); onDone(); } });
@@ -50,7 +59,7 @@ export async function renderReports(root, ctx) {
       h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => ctx.rerender() }, icon('refresh'), 'Refresh')),
     card(null, null, table([
       { label: 'Target', render: r => cellMain(r.targetId, humanize(r.targetType)) },
-      { label: 'Reason', render: r => cellMain(r.reason || '—', r.details ? `${r.details.slice(0, 80)}${r.details.length > 80 ? '…' : ''}` : null) },
+      { label: 'Reason', render: r => cellMain(`${r.priority === 'high' ? '⚠ ' : ''}${r.reason || '—'}`, r.details ? `${r.details.slice(0, 80)}${r.details.length > 80 ? '…' : ''}` : null) },
       { label: 'Reported by', render: r => h('span', { class: 'mono' }, r.reporterId || '—') },
       { label: 'Filed', render: r => fmtRelative(r.createdAt) },
       { label: 'Status', render: r => badge(r.status || 'open') },

@@ -23,6 +23,7 @@ import { renderStaff, renderSystemHealth, renderNotifications, renderSupport } f
 import { renderMasterConfig, renderCouncils, renderFlags } from './views/config.js';
 import { openAccount } from './views/account.js';
 import { renderCancellations, renderFinancing, renderSos, renderWithdrawals, sosAlarm } from './views/trust.js';
+import { renderExports, renderLeads, renderDues } from './views/data.js';
 import { renderPayments, renderPlans, renderLastMinute, renderChannelReports, renderBusinessSettings } from './views/business.js';
 
 // ── Sections ──────────────────────────────────────────────
@@ -53,6 +54,8 @@ const NAV = [
     { id: 'plans', label: 'Premium & AI Plans', icon: 'star', access: 'admin', render: renderPlans },
     { id: 'last-minute', label: 'Last-Minute Service', icon: 'zap', access: 'admin', render: renderLastMinute },
     { id: 'cancellations', label: 'Cancellations', icon: 'calendar', access: 'admin', render: renderCancellations },
+    { id: 'fees-deposits', label: 'Fees & Deposits', icon: 'wallet', access: 'admin', render: renderDues },
+    { id: 'leads', label: 'Leads', icon: 'users', access: 'admin', render: renderLeads },
     { id: 'withdrawals', label: 'Withdrawals', icon: 'refresh', access: 'admin', render: renderWithdrawals },
     { id: 'financing', label: 'Financing', icon: 'landmark', access: 'admin', render: renderFinancing },
     { id: 'channel-reports', label: 'Channel Reports', icon: 'message', access: 'admin', render: renderChannelReports },
@@ -60,6 +63,7 @@ const NAV = [
   { group: 'Governance', items: [
     { id: 'audit', label: 'Audit & Compliance', icon: 'scroll', access: 'admin', render: (c, x) => renderAudit(c, x, 'all') },
     { id: 'admin-activity', label: 'Admin Activity', icon: 'activity', access: 'admin', render: (c, x) => renderAudit(c, x, 'staff') },
+    { id: 'exports', label: 'Data Exports', icon: 'scroll', access: 'superAdmin', render: renderExports },
   ] },
   { group: 'Platform', items: [
     { id: 'staff', label: 'Admins & Roles', icon: 'key', access: 'admin', render: renderStaff },
@@ -385,7 +389,7 @@ function setDrawer(open) {
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  $('theme-color').content = theme === 'dark' ? '#121315' : '#F4F4F1';
+  $('theme-color').content = theme === 'dark' ? '#0A1426' : '#F4F7FC';
   $('theme-label').textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
   try { localStorage.setItem('hf-admin-theme', theme); } catch (_) { /* storage may be blocked */ }
 }

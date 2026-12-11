@@ -119,7 +119,30 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
           ),
-          Container(
+          StreamBuilder<ChatThread?>(
+            stream: _thread,
+            builder: (context, snap) {
+              final thread = snap.data;
+              if (thread == null || thread.isOpen) return _composer(colors);
+              return Container(
+                width: double.infinity,
+                decoration: BoxDecoration(color: colors.surface, border: Border(top: BorderSide(color: colors.border))),
+                padding: const EdgeInsets.all(AppSpacing.gutter),
+                child: Text(
+                  'Chat is closed. It opens when you both agree on a duty and closes a day after the shift ends.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodySmall(colors.textMuted),
+                ),
+              );
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _composer(AppColorsExtension colors) {
+    return Container(
             decoration: BoxDecoration(color: colors.surface, border: Border(top: BorderSide(color: colors.border))),
             padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 8, 8, 8),
             child: Row(children: [
@@ -142,10 +165,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     : Icon(Icons.send_rounded, color: colors.accent),
               ),
             ]),
-          ),
-        ]),
-      ),
-    );
+          );
   }
 
   bool _sameDay(DateTime? a, DateTime? b) {

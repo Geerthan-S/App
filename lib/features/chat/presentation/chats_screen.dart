@@ -40,8 +40,8 @@ class ChatsScreen extends StatelessWidget {
                 icon: Icons.chat_bubble_outline,
                 title: 'No chats yet',
                 description: _side == ChatSide.doctor
-                    ? 'Apply to a duty, then message the hospital from the duty page.'
-                    : 'Message an applicant from "Review applicants" on any duty.',
+                    ? 'A chat opens when you and a hospital agree on a duty, and closes a day after the shift.'
+                    : 'A chat opens when a doctor confirms one of your duties, and closes a day after the shift.',
               );
             }
             return ListView.separated(

@@ -3,15 +3,16 @@
  *
  * One thread per hospital and doctor: conversations/{organizationId}__{doctorId},
  * with messages in a subcollection. The doctor side is a single user; the
- * hospital side is every active member of the organization. A thread can be
- * opened only around a real application (the doctor applied to one of the
- * hospital's duties), so neither side can cold-message strangers. All writes
- * go through these callables; rules only allow the two sides to read.
+ * hospital side is every active member of the organization. A thread is open
+ * only while the two sides have an agreed booking: from the doctor's
+ * confirmation until a day after that shift ends (openUntil). All writes go
+ * through these callables; rules only allow the two sides to read.
  *
  * Sample threads (isDemo) reply automatically from the sample counterpart.
  */
 
 import type { CallableRequest } from 'firebase-functions/v2/https';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { FieldValue, Timestamp, type DocumentData, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { db, nowTimestamp, sanitizeCorrelationId } from '../shared/firestoreHelpers';
@@ -41,6 +42,27 @@ const sideOfInTx = async (tx: Transaction, uid: string, conversation: DocumentDa
   const role = await activeOrgRoleInTx(tx, uid, conversation.organizationId);
   return role ? 'organization' : null;
 };
+
+/** A booking keeps its thread open until this long after the shift ends. */
+export const CHAT_GRACE_MS = 24 * 3600 * 1000;
+const CHAT_STATUSES = new Set(['confirmed', 'in_progress', 'completed']);
+const CHAT_CLOSED = 'Chat opens once both sides agree on a duty and closes a day after the shift ends';
+
+/** When the thread between a hospital and a doctor closes, or null when no booking opens it. */
+export const chatOpenUntil = (assignments: DocumentData[]): string | null => {
+  let until = 0;
+  for (const a of assignments) {
+    const end = Date.parse(a.termsSnapshot?.endAt ?? '');
+    if (CHAT_STATUSES.has(a.status) && Number.isFinite(end)) until = Math.max(until, end + CHAT_GRACE_MS);
+  }
+  return until ? new Date(until).toISOString() : null;
+};
+
+const isOpen = (openUntil: string | null, nowMs = Date.now()) => openUntil !== null && Date.parse(openUntil) > nowMs;
+
+const openUntilInTx = async (tx: Transaction, organizationId: string, doctorId: string) =>
+  chatOpenUntil((await tx.get(db().collection('assignments')
+    .where('organizationId', '==', organizationId).where('doctorId', '==', doctorId))).docs.map(d => d.data()));
 
 const other = (side: ChatSide): ChatSide => (side === 'doctor' ? 'organization' : 'doctor');
 
@@ -93,27 +115,25 @@ export const startConversation = domainCall('startConversation', async (request:
       doctorId = requestedDoctorId;
     }
     const ref = conversationRef(conversationIdOf(organizationId, doctorId));
-    const [application, existing, org, doctor] = await Promise.all([
-      tx.get(db().collection('duties').doc(dutyId).collection('applications').doc(doctorId)),
+    const [openUntil, existing, org, doctor] = await Promise.all([
+      openUntilInTx(tx, organizationId, doctorId),
       tx.get(ref),
       tx.get(db().collection('organizations').doc(organizationId)),
       tx.get(db().collection('doctors').doc(doctorId)),
     ]);
-    if (!application.exists) {
-      throw new DomainError('PERMISSION_DENIED', 'You can message a hospital once you have applied to one of its duties', correlationId);
-    }
+    if (!isOpen(openUntil)) throw new DomainError('PERMISSION_DENIED', CHAT_CLOSED, correlationId);
     const dutyTitle = [duty.specialtyName, duty.department].filter(Boolean).join(' · ') || 'Duty';
     if (existing.exists) {
-      tx.update(ref, { dutyId, dutyTitle, updatedAt: nowTimestamp() });
+      tx.update(ref, { dutyId, dutyTitle, openUntil, updatedAt: nowTimestamp() });
     } else {
-      tx.create(ref, newConversation({
+      tx.create(ref, { openUntil, ...newConversation({
         organizationId,
         organizationName: subjectNameOf(org.data()) ?? 'Hospital',
         doctorId,
         doctorName: doctorNameOf(doctor.data()),
         dutyId,
         dutyTitle,
-      }));
+      }) });
     }
     return { success: true, conversationId: ref.id };
   });
@@ -167,6 +187,10 @@ export const sendChatMessage = domainCall('sendChatMessage', async (request: Cal
     if (!conversation) throw new DomainError('RESOURCE_NOT_FOUND', 'Conversation not found', correlationId);
     const side = await sideOfInTx(tx, uid, conversation);
     if (!side) throw new DomainError('PERMISSION_DENIED', 'You are not part of this conversation', correlationId);
+    if (conversation.isDemo !== true &&
+        !isOpen(await openUntilInTx(tx, conversation.organizationId, conversation.doctorId))) {
+      throw new DomainError('PERMISSION_DENIED', CHAT_CLOSED, correlationId);
+    }
 
     const senderName = side === 'doctor' ? conversation.doctorName : conversation.organizationName;
     const sentAt = Timestamp.now();
@@ -217,3 +241,38 @@ export const markConversationRead = domainCall('markConversationRead', async (re
   });
   return { success: true };
 }, { rateLimit: { limit: 600, windowSeconds: 3600 } });
+
+// ── Chat window ───────────────────────────────────────────
+
+/**
+ * Keeps each thread's openUntil in step with the pair's bookings, so the app
+ * can show a closed thread as read-only. A newly confirmed booking opens the
+ * thread for both sides. Sending is still checked against the bookings.
+ */
+export const syncChatWindow = onDocumentWritten('assignments/{assignmentId}', async event => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  const asg = after ?? before;
+  if (!asg?.organizationId || !asg?.doctorId || before?.status === after?.status) return;
+  const ref = conversationRef(conversationIdOf(asg.organizationId, asg.doctorId));
+  await db().runTransaction(async tx => {
+    const [openUntil, existing, org, doctor] = await Promise.all([
+      openUntilInTx(tx, asg.organizationId, asg.doctorId),
+      tx.get(ref),
+      tx.get(db().collection('organizations').doc(asg.organizationId)),
+      tx.get(db().collection('doctors').doc(asg.doctorId)),
+    ]);
+    if (existing.exists) {
+      if (existing.data()!.openUntil !== openUntil) tx.update(ref, { openUntil });
+    } else if (after?.status === 'confirmed' && isOpen(openUntil)) {
+      tx.create(ref, { openUntil, ...newConversation({
+        organizationId: asg.organizationId,
+        organizationName: subjectNameOf(org.data()) ?? 'Hospital',
+        doctorId: asg.doctorId,
+        doctorName: doctorNameOf(doctor.data()),
+        dutyId: asg.dutyId ?? null,
+        dutyTitle: [asg.specialtyName, asg.facilityName].filter(Boolean).join(' · ') || 'Duty',
+      }) });
+    }
+  });
+});

@@ -26,7 +26,7 @@ export const SubmitDoctorProfileSchema = z.object({
 export const CreateOrganizationSchema = z.object({
   legalName: z.string().min(2).max(150),
   displayName: z.string().min(2).max(150),
-  organizationType: z.enum(['hospital', 'clinic', 'nursing_home', 'solo_practice']),
+  organizationType: z.enum(['hospital', 'clinic', 'nursing_home', 'solo_practice', 'college', 'coaching_centre']),
   registrationNumber: z.string().min(2).max(100),
   address: z.string().min(5).max(300),
   city: z.string().min(2).max(100),
@@ -95,6 +95,8 @@ export const ConfirmAssignmentSchema = z.object({
 export const AssignmentActionSchema = z.object({
   assignmentId: DocIdSchema,
   reason: z.string().min(2).max(64).regex(/^[A-Z0-9_]+$/).optional(),
+  /** Written reason; required to break a confirmed booking. */
+  note: z.string().trim().max(500).optional(),
   outcome: z.enum(['SUCCESSFUL_SHIFT_COMPLETED', 'PARTIAL_SHIFT_COMPLETED']).optional(),
 });
 

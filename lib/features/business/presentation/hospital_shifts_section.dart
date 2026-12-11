@@ -17,6 +17,7 @@ import '../data/business_repository.dart';
 import '../data/cancellation_repository.dart' show BookingSide;
 import 'booking_cancellation.dart';
 import 'booking_financing.dart';
+import 'duty_pay_panel.dart';
 import 'hospital_payments_screen.dart';
 
 class HospitalShiftsSection extends StatelessWidget {
@@ -172,6 +173,7 @@ class _ShiftCard extends StatelessWidget {
                 side: BookingSide.poster,
               ),
               BookingFinancing(assignmentId: assignmentId, status: status, side: BookingSide.poster),
+              DutyPayPanel(assignmentId: assignmentId, side: BookingSide.poster),
             ],
           );
         },
@@ -228,6 +230,7 @@ class AttendanceQrSheet extends StatefulWidget {
 
   static Future<void> show(BuildContext context, {required String assignmentId, required bool checkIn}) =>
       showModalBottomSheet<void>(
+        useRootNavigator: true,
         context: context,
         isScrollControlled: true,
         useSafeArea: true,

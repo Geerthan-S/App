@@ -61,6 +61,7 @@ class _LastMinuteButtonState extends State<LastMinuteButton> {
       if (!mounted) return;
       final breakdown = result['breakdown'] as Map? ?? const {};
       await showModalBottomSheet<void>(
+        useRootNavigator: true,
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
@@ -115,6 +116,7 @@ class _LastMinuteButtonState extends State<LastMinuteButton> {
     if (!mounted) return;
     final reasons = List<Map<dynamic, dynamic>>.from(features['withdrawalReasons'] as List? ?? const []);
     final result = await showModalBottomSheet<Map<String, dynamic>>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

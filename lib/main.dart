@@ -31,7 +31,8 @@ Future<void> initializeFirebaseServices() async {
   await Firebase.initializeApp(
     options: LocalTestConfig.enabled
         ? const FirebaseOptions(
-            apiKey: 'local-emulator-only',
+            // Fake, but shaped like a real key: Android Firebase SDKs reject other shapes before any call.
+            apiKey: 'AIzaSyLocalEmulatorOnly-NotARealKey0000',
             appId: '1:123456789:android:localtest',
             messagingSenderId: '123456789',
             projectId: LocalTestConfig.projectId,

@@ -36,6 +36,7 @@ class _SafetyScreenState extends State<SafetyScreen> {
 
   Future<void> _edit(List<EmergencyContact> contacts, [int? index]) async {
     final result = await showModalBottomSheet<EmergencyContact>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

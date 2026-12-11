@@ -142,6 +142,8 @@ class DoctorRepository {
     required String assignmentId,
     required int rating,
     required String comment,
+    String? lowRatingReason,
+    Map<String, int>? answers,
   }) async {
     await _functions
         .httpsCallable('submitFeedback')
@@ -151,7 +153,19 @@ class DoctorRepository {
           'assignmentId': assignmentId,
           'rating': rating,
           'comment': comment,
+          if (lowRatingReason != null) 'lowRatingReason': lowRatingReason,
+          if (answers != null) 'answers': answers,
         });
+  }
+
+  /// One page of a public profile's finished duties (`side`: doctor or organization).
+  static Future<Map<String, dynamic>> getProfileHistory(String side, String id, {String? cursor}) async {
+    final result = await _functions.httpsCallable('getProfileHistory').call<Map<String, dynamic>>({
+      'side': side,
+      'id': id,
+      if (cursor != null) 'cursor': cursor,
+    });
+    return Map<String, dynamic>.from(result.data);
   }
 
   /// A verified doctor's public profile with track record and reviews.

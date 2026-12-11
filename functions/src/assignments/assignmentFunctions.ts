@@ -26,9 +26,13 @@ import { AtomicSelectDoctorSchema, ConfirmAssignmentSchema, AssignmentActionSche
 import { DomainError } from '../shared/errors';
 import { logAudit, stageAudit } from '../audit/auditLogger';
 import { enqueueNotification } from '../notifications/outbox';
+import { stageCancellationDue } from '../cancellations/cancellationDues';
+import { policyCompensationPaise } from '../cancellations/cancellationRules';
 import { ScheduleInterval } from '../shared/types';
 import { getOfferExpiryHours } from '../shared/platformConfig';
-import { isFlagEnabled } from '../shared/businessConfig';
+import { getBusinessConfig, isFlagEnabled } from '../shared/businessConfig';
+import { toPaise } from '../payments/charges';
+import { initialDutyPayment } from './dutyPayments';
 import { posterStatsRef } from '../lastMinute/posterStats';
 import { PENDING_CANCELLATION } from '../cancellations/cancellationFunctions';
 import { assertSoloPracticeEligibleInTx } from '../hospitals/soloPractice';
@@ -421,6 +425,7 @@ export const completeAssignment = domainCall('completeAssignment', async (reques
   }
   const { assignmentId, outcome } = parsed.data;
   const asgRef = db().collection('assignments').doc(assignmentId);
+  const { dutyPaymentDueDays } = await getBusinessConfig('payment_policy');
 
   const result = await db().runTransaction(async (tx) => {
     const asgSnap = await tx.get(asgRef);
@@ -447,6 +452,7 @@ export const completeAssignment = domainCall('completeAssignment', async (reques
     tx.update(asgRef, {
       status: 'completed',
       completedAt: nowTimestamp(),
+      dutyPayment: initialDutyPayment(dutyPaymentDueDays),
       version: asg.version + 1,
       updatedAt: nowTimestamp(),
     });
@@ -472,9 +478,17 @@ export const completeAssignment = domainCall('completeAssignment', async (reques
       dedupeKey: `asg_completed_${assignmentId}`,
       eventType: 'assignment.completed',
       targetUserId: asg.doctorId,
-      title: 'Shift Marked Completed',
-      body: `${asg.facilityName ?? 'The hospital'} recorded your shift as completed`,
-      payload: { assignmentId, dutyId: asg.dutyId },
+      title: 'Shift completed: rate it',
+      body: `${asg.facilityName ?? 'The hospital'} marked your shift completed. Rate how it went.`,
+      payload: { assignmentId, dutyId: asg.dutyId, action: 'review' },
+    });
+    enqueueNotification(tx, {
+      dedupeKey: `asg_review_prompt_${assignmentId}`,
+      eventType: 'assignment.review_prompt',
+      targetUserId: uid,
+      title: 'Rate the doctor',
+      body: `How did ${asg.doctorName ?? 'the doctor'} do? Your rating helps other hospitals.`,
+      payload: { assignmentId, dutyId: asg.dutyId, action: 'review' },
     });
 
     stageAudit(tx, {
@@ -514,7 +528,10 @@ const runCancellation = async (request: CallableRequest, staffOnly: boolean) => 
   const asgRef = db().collection('assignments').doc(assignmentId);
   const hasStaffClaim = request.auth?.token?.isSupportAdmin === true || request.auth?.token?.isSuperAdmin === true;
   if (staffOnly) requireAdmin(request, correlationId);
-  const mutualOnly = await isFlagEnabled('mutual_cancellation_enabled');
+  const [mutualOnly, cancelPolicy] = await Promise.all([
+    isFlagEnabled('mutual_cancellation_enabled'), getBusinessConfig('cancellation_policy'),
+  ]);
+  const note = parsed.data.note ?? '';
 
   const result = await db().runTransaction(async (tx) => {
     const asgSnap = await tx.get(asgRef);
@@ -544,13 +561,24 @@ const runCancellation = async (request: CallableRequest, staffOnly: boolean) => 
         'A confirmed booking needs both sides to agree. Use "Request cancellation" instead.', correlationId);
     }
 
+    const breaksBooking = asg.status === 'confirmed' && (isDoctor || isHospital);
+    if (breaksBooking && note.length < cancelPolicy.minReasonLength) {
+      throw new DomainError('VALIDATION_FAILED',
+        `Write at least ${cancelPolicy.minReasonLength} characters about why you are cancelling`, correlationId);
+    }
     const reads = await readReservation(tx, asg, assignmentId);
+    if (breaksBooking) {
+      const penalty = policyCompensationPaise(isDoctor ? 'doctor' : 'poster', toPaise(Number(asg.termsSnapshot?.amount ?? 0)),
+        asg.termsSnapshot.startAt, cancelPolicy);
+      stageCancellationDue(tx, assignmentId, asg, isDoctor ? 'doctor' : 'poster', penalty);
+    }
 
     tx.update(asgRef, {
       status: 'cancelled',
       cancelledAt: nowTimestamp(),
       cancelledBy: uid,
       cancellationReason: reason,
+      ...(breaksBooking ? { cancellationNote: note } : {}),
       // Track record: only breaking a confirmed booking counts against a side.
       ...(asg.status === 'confirmed' && (isDoctor || isHospital)
         ? { cancelledConfirmedBy: isDoctor ? 'doctor' : 'poster' } : {}),

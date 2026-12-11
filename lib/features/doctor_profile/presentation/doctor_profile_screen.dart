@@ -133,6 +133,7 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
     final colors = context.appColors;
 
     showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

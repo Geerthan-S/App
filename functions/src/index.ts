@@ -20,7 +20,7 @@ export { setCustomClaims, listStaff, createStaffAccount, getSessionPolicy } from
 export { restrictSignUpProviders } from './auth/blockingFunctions';
 
 // Community reports (rate limited)
-export { submitModerationReport } from './moderation/reportFunctions';
+export { submitModerationReport, reportDutyMisconduct } from './moderation/reportFunctions';
 
 // Doctors
 export { submitDoctorProfile } from './doctors/doctorFunctions';
@@ -76,7 +76,7 @@ export { createSupportCase, listSupportCases, getSupportCase, updateSupportCase 
 
 // Feedback & Reviews
 export { submitFeedback } from './feedback/feedbackFunctions';
-export { getDoctorPublicProfile } from './profiles/trackRecord';
+export { getDoctorPublicProfile, getProfileHistory } from './profiles/trackRecord';
 
 // Phase 2 Modules (Gated behind feature flags)
 export { createAvailabilityRule, requestDutyReplacement, openDispute } from './phase2/phase2Functions';
@@ -96,7 +96,7 @@ export { saveSearch, listSavedSearches, updateSavedSearch, alertSavedSearches } 
 export { scheduledFirestoreExport } from './ops/backupFunctions';
 
 // Doctor–hospital chat and the client-review demo workspace
-export { startConversation, sendChatMessage, markConversationRead } from './chat/chatFunctions';
+export { startConversation, sendChatMessage, markConversationRead, syncChatWindow } from './chat/chatFunctions';
 export {
   seedDemoWorkspace, refreshDemoWorkspace, ensureDemoContent, getDemoWorkspaceStatus, clearDemoWorkspace,
 } from './demo/demoFunctions';
@@ -145,3 +145,8 @@ export { sosTrack } from './sos/sosTrack';
 
 // Instant payout through a regulated lender: platform side only, no provider connected.
 export { requestInstantPayout, acceptKfs, onAssignmentFinancing, listFinancingRequests } from './lending/lendingFunctions';
+export { confirmCancellationDuePaid, waiveCancellationDue, listMyCancellationDues } from './cancellations/cancellationDues';
+export { markDutyPaid, confirmDutyPayment, proposeOvertime, respondToOvertime } from './assignments/dutyPayments';
+export { syncRatingToDuties } from './feedback/feedbackFunctions';
+export { recordAssuredDeposit, settleDueFromDeposit } from './assured/assuredDeposits';
+export { exportAdminData, saveLead, listLeads, listCancellationDuesAdmin } from './admin/exportFunctions';

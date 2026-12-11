@@ -37,6 +37,13 @@ class CancellationRepository {
         'accept': accept,
         if (note != null && note.isNotEmpty) 'note': note,
       });
+
+  /// Cancellation fees the user owes (`owed`) or is owed (`owedToMe`).
+  static Future<Map<String, dynamic>> listDues() => _call('listMyCancellationDues', <String, dynamic>{});
+
+  /// The side that is owed confirms it received the fee.
+  static Future<Map<String, dynamic>> confirmDuePaid(String assignmentId) =>
+      _call('confirmCancellationDuePaid', {'assignmentId': assignmentId});
 }
 
 /// Reason codes the server accepts for each side, with the text people read.
@@ -57,7 +64,7 @@ const cancellationReasons = <BookingSide, Map<String, String>>{
   },
 };
 
-/// The share of the duty amount a cancelling poster owes, as a preview. The
+/// The share of the duty amount the cancelling side owes, as a preview. The
 /// server computes the amount that counts.
 num previewCompensationPercent(List<dynamic> tiers, DateTime start, {DateTime? now}) {
   if (tiers.isEmpty) return 0;
@@ -75,4 +82,5 @@ String? cancellationSummary(Map<dynamic, dynamic>? cancellations) {
   final cancelled = (cancellations?['cancelledByPoster'] as num? ?? 0).toInt();
   final rate = ((cancellations?['cancellationRate'] as num? ?? 0) * 100).round();
   return '$cancelled of $confirmed confirmed bookings cancelled by them ($rate%)';
+
 }

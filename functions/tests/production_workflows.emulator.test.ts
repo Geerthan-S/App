@@ -284,7 +284,7 @@ describeWithEmulator('production workflows (Firestore emulator)', () => {
       await call(confirmAssignment, DOCTOR, { assignmentId, idempotencyKey: 'confirm-key-001' });
       expect((await db().doc(`contactGrants/asg_${assignmentId}`).get()).data()!.status).toBe('active');
 
-      await call(cancelAssignment, STAFF, { assignmentId, reason: 'HOSPITAL_CHANGE' });
+      await call(cancelAssignment, STAFF, { assignmentId, reason: 'HOSPITAL_CHANGE', note: 'The ward was closed for urgent maintenance work' });
       expect((await db().doc(`contactGrants/asg_${assignmentId}`).get()).data()!.status).toBe('revoked');
       expect((await db().doc(`duties/${DUTY}`).get()).data()!.remainingHeadcount).toBe(1);
     });

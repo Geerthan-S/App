@@ -38,6 +38,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
       }
       final breakdown = result['breakdown'] as Map? ?? const {};
       await showModalBottomSheet<void>(
+        useRootNavigator: true,
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
@@ -80,7 +81,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
           final plans = List<Map<dynamic, dynamic>>.from(features['plans'] as List? ?? const []);
           final lastMinuteOn = BusinessFeatures.isOn(features, 'last_minute_enabled');
           return RefreshIndicator(
-            onRefresh: () async => setState(() => _features = BusinessFeatures.load(refresh: true)),
+            onRefresh: () async => setState(() { _features = BusinessFeatures.load(refresh: true); }),
             child: StreamBuilder<Map<String, dynamic>?>(
               stream: BusinessRepository.watchMySubscription(),
               builder: (context, subSnap) {

@@ -241,9 +241,13 @@ export const getHospitalProfile = domainCall('getHospitalProfile', async (reques
     displayName: data.displayName ?? data.legalName ?? 'Hospital',
     legalName: data.legalName ?? null,
     organizationType: data.organizationType ?? 'hospital',
+    // A solo practice is one doctor posting relief duties; the app shows their doctor profile.
+    soloDoctorId: data.organizationType === 'solo_practice' ? (data.soloDoctorId ?? null) : null,
+    memberSince: data.createdAt?.toDate?.().toISOString() ?? null,
     address: data.address ?? null,
     city: data.city ?? null,
     verified: data.verificationState === 'approved',
+    assured: data.assured === true,
     isDemo: data.isDemo === true,
     openDuties: openDuties.data().count,
     // Counts only; reasons are never shown.
@@ -257,6 +261,7 @@ export const getHospitalProfile = domainCall('getHospitalProfile', async (reques
     reviews: reviews.docs.map(r => ({
       rating: Number(r.data().rating ?? 0),
       comment: String(r.data().comment ?? ''),
+      lowRatingReason: r.data().lowRatingReason ?? null,
       reviewer: `Dr. ${initialsOf(r.data().reviewerName)}`,
       createdAt: r.data().createdAt?.toDate?.().toISOString() ?? null,
     })),

@@ -130,6 +130,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
 
   Future<void> _attach() async {
     final choice = await showModalBottomSheet<String>(
+      useRootNavigator: true,
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -186,6 +187,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
     final sentAt = (m['createdAtMs'] as num?)?.toInt();
     final inWindow = sentAt != null && DateTime.now().millisecondsSinceEpoch - sentAt <= _deleteMinutes * 60000;
     final choice = await showModalBottomSheet<String>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       builder: (ctx) {

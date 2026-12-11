@@ -70,7 +70,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
             if (snap.hasError) {
               return ErrorView(
                 message: callableErrorMessage(snap.error!, 'Could not load your devices.'),
-                onRetry: () => setState(() => _devices = AccountRepository.listMyDevices()),
+                onRetry: () => setState(() { _devices = AccountRepository.listMyDevices(); }),
               );
             }
             final devices = snap.data!;

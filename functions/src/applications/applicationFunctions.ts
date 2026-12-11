@@ -2,6 +2,7 @@
  * Doctor Application Submission & Candidate Review Cloud Functions
  */
 
+import { assertNoUnpaidDues } from '../cancellations/cancellationDues';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { db, nowTimestamp, sanitizeCorrelationId } from '../shared/firestoreHelpers';
 import { domainCall } from '../shared/callable';
@@ -34,6 +35,7 @@ export const applyToDuty = domainCall('applyToDuty', async (request: CallableReq
   const appRef = dutyRef.collection('applications').doc(doctorUid);
   const snapshotRef = db().collection('applicationSnapshots').doc(`${dutyId}_${doctorUid}_${idempotencyKey}`);
 
+  await assertNoUnpaidDues('doctor', doctorUid, correlationId);
   const result = await db().runTransaction(async tx => {
     const [doctorSnap, dutySnap, appSnap] = await Promise.all([
       tx.get(db().collection('doctors').doc(doctorUid)),

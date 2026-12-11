@@ -54,6 +54,7 @@ class BookingCancellation extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: () => showModalBottomSheet<void>(
+              useRootNavigator: true,
               context: context,
               isScrollControlled: true,
               useSafeArea: true,
@@ -187,7 +188,8 @@ class _RequestSheetState extends State<_RequestSheet> {
 
   num get _percent => widget.start == null ? 0 : previewCompensationPercent(widget.policy['compensationTiers'] as List? ?? const [], widget.start!);
 
-  late final num _minimum = _isPoster ? (widget.amount * _percent) / 100 : 0;
+  late final num _minimum = (widget.amount * _percent) / 100;
+  int get _minChars => (widget.policy['minReasonLength'] as num?)?.toInt() ?? 30;
   late final _offer = TextEditingController(text: _minimum.toStringAsFixed(_minimum == _minimum.roundToDouble() ? 0 : 2));
 
   @override
@@ -198,6 +200,10 @@ class _RequestSheetState extends State<_RequestSheet> {
   }
 
   Future<void> _submit() async {
+    if (_details.text.trim().length < _minChars) {
+      setState(() => _error = 'Write at least $_minChars characters about why you are cancelling.');
+      return;
+    }
     final offer = _isPoster ? num.tryParse(_offer.text.trim()) : null;
     if (_isPoster && (offer == null || offer > widget.amount)) {
       setState(() => _error = 'Enter an amount up to ${formatInr(widget.amount)}.');
@@ -251,7 +257,24 @@ class _RequestSheetState extends State<_RequestSheet> {
                 title: Text(entry.value),
                 onTap: () => setState(() => _reason = entry.key),
               ),
-            TextField(controller: _details, maxLength: 500, maxLines: 2, decoration: const InputDecoration(hintText: 'Add details (the other side sees this)')),
+            TextField(
+              controller: _details,
+              maxLength: 500,
+              maxLines: 3,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Why are you cancelling? (at least $_minChars characters)',
+                helperText: 'The other side and HealthForce see this. Profiles show only the reason type.',
+              ),
+            ),
+            if (!_isPoster && _minimum > 0) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Cancelling now costs ${formatInr(_minimum)} ($_percent% of ${formatInr(widget.amount)}), paid to the hospital. '
+                'You cannot apply for new duties until they confirm it.',
+                style: AppTypography.bodySmall(AppColors.rose),
+              ),
+            ],
             if (_isPoster) ...[
               const SizedBox(height: AppSpacing.xs),
               Text('Compensation to the doctor (₹)', style: AppTypography.labelBold(colors.textPrimary)),
@@ -266,7 +289,11 @@ class _RequestSheetState extends State<_RequestSheet> {
               Text(_error!, style: AppTypography.bodySmall(AppColors.rose)),
             ],
             const SizedBox(height: AppSpacing.md),
-            AppButton(label: 'Send request', isLoading: _busy, onPressed: _reason == null || _busy ? null : _submit),
+            AppButton(
+              label: 'Send request',
+              isLoading: _busy,
+              onPressed: _reason == null || _busy || _details.text.trim().length < _minChars ? null : _submit,
+            ),
           ],
         ),
       ),
@@ -297,6 +324,87 @@ class CancellationDisclosure extends StatelessWidget {
                 Expanded(child: Text(summary, style: AppTypography.bodySmall(colors.textSecondary))),
               ]),
             ),
+    );
+  }
+}
+
+/// Cancellation fees the user owes or is owed. Hidden when there are none.
+/// The side that is owed confirms payment here; until then the debtor cannot book.
+class CancellationDuesCard extends StatefulWidget {
+  /// Space around the card; screens that already pad their content pass their own.
+  final EdgeInsets padding;
+  const CancellationDuesCard({
+    super.key,
+    this.padding = const EdgeInsets.fromLTRB(AppSpacing.gutter, AppSpacing.md, AppSpacing.gutter, 0),
+  });
+
+  @override
+  State<CancellationDuesCard> createState() => _CancellationDuesCardState();
+}
+
+class _CancellationDuesCardState extends State<CancellationDuesCard> {
+  late Future<Map<String, dynamic>> _dues = CancellationRepository.listDues();
+
+  Future<void> _confirm(String assignmentId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await CancellationRepository.confirmDuePaid(assignmentId);
+      if (mounted) setState(() { _dues = CancellationRepository.listDues(); });
+    } on FirebaseFunctionsException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message ?? 'Could not confirm.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _dues,
+      builder: (context, snap) {
+        List<Map<dynamic, dynamic>> open(String key) => ((snap.data?[key] as List?) ?? const [])
+            .cast<Map<dynamic, dynamic>>()
+            .where((d) => d['status'] == 'owed')
+            .toList();
+        final owed = open('owed');
+        final owedToMe = open('owedToMe');
+        if (owed.isEmpty && owedToMe.isEmpty) return const SizedBox.shrink();
+        String amount(Map<dynamic, dynamic> d) => formatInr((d['amountPaise'] as num) / 100);
+        return Padding(
+          padding: widget.padding,
+          child: AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Cancellation fees', style: AppTypography.headingSmall(colors.textPrimary)),
+                for (final d in owed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    child: Text(
+                      'You owe ${amount(d)} for cancelling ${d['facilityName'] ?? 'a booking'}. '
+                      'Pay them directly; new bookings resume once they confirm it.',
+                      style: AppTypography.bodySmall(AppColors.rose),
+                    ),
+                  ),
+                for (final d in owedToMe)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${d['doctorName'] ?? d['facilityName'] ?? 'The other side'} owes you ${amount(d)}.',
+                          style: AppTypography.bodySmall(colors.textSecondary),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _confirm(d['assignmentId'] as String),
+                        child: const Text('Received'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

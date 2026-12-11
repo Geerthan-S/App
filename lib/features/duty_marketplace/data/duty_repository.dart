@@ -119,6 +119,7 @@ class DutyRepository {
       'organizationType': data['organizationType'],
       'facilityId': data['facilityId'] ?? '',
       'geo': data['geo'],
+      'posterRating': data['posterRating'],
     };
   }
 

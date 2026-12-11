@@ -237,6 +237,7 @@ const FLAG_LABELS = {
   radius_alerts_enabled: ['Duty alerts near me', 'Premium doctors choose a place and radius; alerts show the distance and respect plan head starts.'],
   sos_enabled: ['SOS during a shift', 'Doctors alert the hospital and staff with live location. Staff must watch the SOS page while this is on.'],
   lending_enabled: ['Instant payout (lending partner)', 'Shows "Coming soon" until a regulated lender is connected. Do not switch on without legal sign-off.'],
+  assured_enabled: ['Assured badge & deposits', 'Staff record security deposits; a side holding one shows Assured. Money is held outside the app (no escrow partner yet).'],
   solo_posting_enabled: ['Relief duties by individual doctors', 'A verified doctor can post a relief duty for their own shift.'],
 };
 

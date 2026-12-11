@@ -5,31 +5,31 @@
  * No inline styles anywhere: the hosting CSP forbids them. */
 
 :root {
-  --ink: #15171B;
-  --lime: #D6F25E;
-  --on-lime: #15171B;
+  --ink: #0B1E3F;
+  --lime: #E0EDFF;
+  --on-lime: #0B1E3F;
   --emerald: #1F8A5B;
   --amber: #B7791F;
   --rose: #D64545;
-  --blue: #3A6EA5;
+  --blue: #2563EB;
 
-  --bg: #F4F4F1;
+  --bg: #F4F7FC;
   --surface: #FFFFFF;
-  --surface-2: #EBEBE6;
-  --border: #E4E4DF;
-  --text: #15171B;
-  --text-2: #6B6E75;
-  --text-3: #9A9DA3;
-  --accent: #15171B;
+  --surface-2: #E9EEF7;
+  --border: #DFE5F0;
+  --text: #0B1E3F;
+  --text-2: #5B6478;
+  --text-3: #7D869A;
+  --accent: #2563EB;
   --on-accent: #FFFFFF;
-  --accent-soft: #E6E6E0;
-  --shadow: 0 8px 24px rgba(21, 23, 27, .06);
-  --shadow-lg: 0 24px 64px rgba(21, 23, 27, .18);
+  --accent-soft: #E0EDFF;
+  --shadow: 0 8px 24px rgba(11, 30, 63, .06);
+  --shadow-lg: 0 24px 64px rgba(11, 30, 63, .18);
 
   --emerald-soft: rgba(31, 138, 91, .12);
   --amber-soft: rgba(183, 121, 31, .14);
   --rose-soft: rgba(214, 69, 69, .12);
-  --blue-soft: rgba(58, 110, 165, .12);
+  --blue-soft: rgba(37, 99, 235, .12);
 
   --font-head: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -45,16 +45,16 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #121315;
-  --surface: #1B1C1F;
-  --surface-2: #25262A;
-  --border: #2E2F33;
-  --text: #F2F2EE;
-  --text-2: #A3A5AA;
-  --text-3: #75777D;
-  --accent: #F2F2EE;
-  --on-accent: #15171B;
-  --accent-soft: #2A2B2F;
+  --bg: #0A1426;
+  --surface: #111D33;
+  --surface-2: #1A2742;
+  --border: #24324F;
+  --text: #EEF3FF;
+  --text-2: #A6B1C7;
+  --text-3: #77839C;
+  --accent: #6B9BFF;
+  --on-accent: #0B1E3F;
+  --accent-soft: #1C2D52;
   --shadow: 0 8px 24px rgba(0, 0, 0, .25);
   --shadow-lg: 0 24px 64px rgba(0, 0, 0, .55);
   color-scheme: dark;
@@ -259,13 +259,13 @@ fieldset.box legend { padding: 0 6px; font-size: 12px; font-weight: 700; color: 
 
 /* Hero (the one ink surface per page) */
 .hero {
-  background: var(--ink); color: #F2F2EE; border-radius: var(--r-xl); padding: 28px;
+  background: var(--ink); color: #EEF3FF; border-radius: var(--r-xl); padding: 28px;
   display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: center;
 }
 .hero-kicker { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--lime); }
 .hero-title { font-size: 28px; font-weight: 800; margin: 8px 0 6px; }
 .hero-text { color: #A3A5AA; max-width: 46ch; }
-.hero-text strong { color: #F2F2EE; }
+.hero-text strong { color: #EEF3FF; }
 .hero-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .hero-stat { background: rgba(255,255,255,.06); border-radius: var(--r-md); padding: 14px 16px; }
 .hero-stat-val { font-family: var(--font-head); font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
@@ -294,7 +294,7 @@ fieldset.box legend { padding: 0 6px; font-size: 12px; font-weight: 700; color: 
 .attn:hover .attn-title { text-decoration: underline; }
 .sev { width: 10px; height: 10px; border-radius: 50%; }
 .sev-critical { background: var(--lime); box-shadow: 0 0 0 3px var(--ink); }
-:root[data-theme="dark"] .sev-critical { box-shadow: 0 0 0 3px #F2F2EE; }
+:root[data-theme="dark"] .sev-critical { box-shadow: 0 0 0 3px #EEF3FF; }
 .sev-high { background: var(--rose); }
 .sev-medium { background: var(--amber); }
 .sev-low { background: var(--text-3); }
@@ -380,7 +380,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
 
 /* Modal */
 .modal-backdrop {
-  position: fixed; inset: 0; z-index: 60; background: rgba(21, 23, 27, .45);
+  position: fixed; inset: 0; z-index: 60; background: rgba(11, 30, 63, .45);
   display: grid; place-items: center; padding: 24px 16px; overflow-y: auto;
 }
 .modal {
@@ -415,7 +415,7 @@ pre.json { background: var(--surface-2); border-radius: var(--r-sm); padding: 12
 /* Toasts */
 .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 80; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
 .toast {
-  background: var(--ink); color: #F2F2EE; padding: 12px 14px; border-radius: var(--r-md); box-shadow: var(--shadow-lg);
+  background: var(--ink); color: #EEF3FF; padding: 12px 14px; border-radius: var(--r-md); box-shadow: var(--shadow-lg);
   font-size: 13px; display: flex; gap: 10px; align-items: flex-start; animation: rise .2s ease-out;
 }
 .toast.error { background: var(--rose); color: #fff; }
@@ -494,7 +494,7 @@ body.no-scroll { overflow: hidden; }
 }
 .skip-link:focus { top: 12px; }
 
-.scrim { position: fixed; inset: 0; z-index: 45; background: rgba(21, 23, 27, .4); }
+.scrim { position: fixed; inset: 0; z-index: 45; background: rgba(11, 30, 63, .4); }
 
 /* Safe areas on notched phones. */
 .topbar { padding-left: max(28px, env(safe-area-inset-left)); padding-right: max(28px, env(safe-area-inset-right)); }
