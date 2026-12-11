@@ -92,7 +92,9 @@ class _AppReleaseGateState extends State<AppReleaseGate> {
 
     final minimum = (release['minimumVersion'] as Map<String, dynamic>?)?[_platformKey] as String?;
     if (minimum != null && compareVersions(_installedVersion!, minimum) < 0) {
-      final url = release['updateUrl'] as String?;
+      // updateUrl is the Play Store link; iOS reads updateUrls.ios (App Store link) and never falls back to it.
+      final url = (release['updateUrls'] as Map<String, dynamic>?)?[_platformKey] as String? ??
+          (_platformKey == 'android' ? release['updateUrl'] as String? : null);
       return _GateScreen(
         icon: Icons.system_update_outlined,
         title: 'Update required',

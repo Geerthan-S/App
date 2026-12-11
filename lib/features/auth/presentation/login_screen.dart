@@ -3,6 +3,7 @@
  */
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import '../../../core/widgets/mediac_wordmark.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -207,6 +208,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Apple Guideline 4.8: no Google-only social login on iOS without Sign in with Apple; iOS uses phone OTP only.
+                          if (defaultTargetPlatform != TargetPlatform.iOS) ...[
                           _GoogleSignInButton(
                             isLoading: _isGoogleLoading,
                             onPressed: _isBusy ? null : _signInWithGoogle,
@@ -230,6 +233,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ],
                           ),
                           const SizedBox(height: AppSpacing.md),
+                          ],
                           AppTextField(
                             label: 'Mobile number',
                             hintText: '98765 43210',

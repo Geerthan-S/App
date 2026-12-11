@@ -10,8 +10,10 @@ class DefaultFirebaseOptions {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
+      case TargetPlatform.iOS:
+        return ios;
       default:
-        return android;
+        throw UnsupportedError('DefaultFirebaseOptions are not configured for $defaultTargetPlatform.');
     }
   }
 
@@ -30,5 +32,15 @@ class DefaultFirebaseOptions {
     messagingSenderId: '415742364224',
     projectId: 'doctor-c7c29',
     storageBucket: 'doctor-c7c29.firebasestorage.app',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyDTzHJ9vQQL3tURGZyrIDugDKrZ89SqDLw',
+    appId: '1:415742364224:ios:199de280973a5690132da5',
+    messagingSenderId: '415742364224',
+    projectId: 'doctor-c7c29',
+    storageBucket: 'doctor-c7c29.firebasestorage.app',
+    iosClientId: '415742364224-m8ailo2m3t3ep2cmtngo0pe7eoi1gvqg.apps.googleusercontent.com',
+    iosBundleId: 'com.geerthan.healthcareworkforce',
   );
 }
