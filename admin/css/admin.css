@@ -587,3 +587,62 @@ body.no-scroll { overflow: hidden; }
   .hero-stat { padding: 12px; }
   .hero-stat-val { font-size: 20px; }
 }
+
+/* ── Midnight Fade ─────────────────────────────────────────
+ * Same look as the mobile app's default theme (AppStyle.midnightFade):
+ * a navy-to-blue fade on the sidebar and hero, a soft blue canvas, pill
+ * buttons and rounder cards. Layered on top of the tokens above so the
+ * layout and dark mode keep working. */
+:root {
+  --navy-1: #0A1A38;
+  --navy-2: #14306A;
+  --fade-end: #2563EB;
+  --btn-1: #1D4ED8;
+  --btn-2: #3B82F6;
+  --bg: #EEF3FB;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --shadow: 0 10px 28px rgba(10, 26, 56, .07);
+}
+body { background: linear-gradient(180deg, var(--bg) 0%, #F7F9FD 60%) fixed; }
+:root[data-theme="dark"] body { background: var(--bg); }
+
+.btn { border-radius: 999px; }
+.btn-sm { border-radius: 999px; }
+.btn-icon { border-radius: 50%; }
+.btn-primary { background: linear-gradient(135deg, var(--btn-1), var(--btn-2)); box-shadow: 0 6px 16px rgba(37, 99, 235, .28); }
+.btn-primary:hover:not(:disabled) { opacity: 1; filter: brightness(1.06); }
+.btn-highlight { background: var(--accent-soft); color: var(--btn-1); }
+.search-trigger, .chip, .kbd { border-radius: 999px; }
+
+/* Dark navy sidebar with a pill for the open page, like the app's nav bar. */
+.sidebar {
+  background: linear-gradient(180deg, var(--navy-1) 0%, var(--navy-2) 100%);
+  border-right: 0; color: #EEF3FF;
+}
+.sidebar .brand-sub, .sidebar .nav-group, .sidebar-foot { color: rgba(238, 243, 255, .55); }
+.nav-link { color: rgba(238, 243, 255, .78); border-radius: 999px; padding: 9px 14px; }
+.nav-link:hover { background: rgba(255, 255, 255, .08); color: #FFFFFF; }
+.nav-link.active { background: #FFFFFF; color: var(--navy-1); font-weight: 700; }
+.nav-link .count { background: rgba(255, 255, 255, .14); color: #EEF3FF; }
+.nav-link.active .count { background: var(--accent-soft); color: var(--btn-1); }
+.nav-link .count.hot { background: var(--btn-2); color: #FFFFFF; }
+.brand-mark { background: linear-gradient(135deg, var(--btn-1), var(--btn-2)); color: #FFFFFF; border-radius: 50%; }
+
+/* Hero: the fade from deep navy to bright blue. */
+.hero {
+  background: linear-gradient(135deg, var(--navy-1) 0%, var(--navy-2) 55%, var(--fade-end) 100%);
+  box-shadow: 0 18px 40px rgba(10, 26, 56, .22);
+}
+.hero-kicker { color: #9CC0FF; }
+.hero-text { color: rgba(238, 243, 255, .72); }
+.hero-stat-lbl { color: rgba(238, 243, 255, .65); }
+.hero-stat { background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; padding: 12px 20px; text-align: center; }
+
+.kpi-icon { border-radius: 50%; background: var(--accent-soft); color: var(--btn-1); }
+.kpi-icon.hot { background: linear-gradient(135deg, var(--btn-1), var(--btn-2)); color: #FFFFFF; }
+.sev-critical { background: var(--btn-2); box-shadow: 0 0 0 3px var(--navy-1); }
+.auth-card { border: 0; box-shadow: 0 24px 60px rgba(10, 26, 56, .12); }
+.auth-screen { background: linear-gradient(160deg, var(--navy-1) 0%, var(--navy-2) 45%, var(--bg) 45.1%); }
+:root[data-theme="dark"] .auth-screen { background: var(--bg); }
