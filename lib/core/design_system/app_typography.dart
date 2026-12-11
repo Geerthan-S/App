@@ -11,9 +11,21 @@ class AppTypography {
   /// Bundled in assets/google_fonts and declared in pubspec.yaml (no runtime download).
   static const fontFamily = 'PlusJakartaSans';
 
+  /// Plus Jakarta Sans has no Indian scripts. These names let Tamil, Hindi,
+  /// Telugu, Malayalam and Kannada text pick a matching Noto face where one is
+  /// installed; anywhere else the phone's own system fallback still applies.
+  static const fontFamilyFallback = [
+    'Noto Sans Tamil',
+    'Noto Sans Devanagari',
+    'Noto Sans Telugu',
+    'Noto Sans Malayalam',
+    'Noto Sans Kannada',
+  ];
+
   /// Large page headlines (Home headline, Duty Details pay).
   static TextStyle display(Color color) => TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 30,
     fontWeight: FontWeight.w700,
     letterSpacing: -1.0,
@@ -25,6 +37,7 @@ class AppTypography {
   static TextStyle amount(Color color, {double fontSize = 17}) =>
       TextStyle(
         fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
         fontSize: fontSize,
         fontWeight: FontWeight.w700,
         letterSpacing: fontSize >= 30 ? -1.6 : -0.3,
@@ -36,6 +49,7 @@ class AppTypography {
   /// Page titles.
   static TextStyle headingLarge(Color color) => TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 22,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.4,
@@ -46,6 +60,7 @@ class AppTypography {
   /// Section headings and app bar titles.
   static TextStyle headingMedium(Color color) => TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 18,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.2,
@@ -56,6 +71,7 @@ class AppTypography {
   /// Card titles.
   static TextStyle headingSmall(Color color) => TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 15,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.1,
@@ -65,6 +81,7 @@ class AppTypography {
 
   static TextStyle bodyLarge(Color color) => TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 15,
     fontWeight: FontWeight.w500,
     height: 1.45,
@@ -73,6 +90,7 @@ class AppTypography {
 
   static TextStyle bodyMedium(Color color) => TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 13,
     fontWeight: FontWeight.w400,
     height: 1.45,
@@ -82,6 +100,7 @@ class AppTypography {
   /// Metadata and captions.
   static TextStyle bodySmall(Color color) => TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.4,
@@ -90,6 +109,7 @@ class AppTypography {
 
   static TextStyle labelBold(Color color) => TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 13,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
@@ -99,6 +119,7 @@ class AppTypography {
   /// Small uppercase-free overline used above grouped fields.
   static TextStyle overline(Color color) => TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 11,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.6,

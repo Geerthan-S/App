@@ -10,6 +10,8 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_cards.dart';
 import '../../../core/widgets/onboarding_steps.dart';
+import '../../../core/widgets/language_selector_dialog.dart';
+import '../../../core/localization/language_provider.dart';
 import '../../business/presentation/solo_practice_screen.dart' show SoloPracticeEntry;
 
 class RoleSelectionScreen extends ConsumerWidget {
@@ -17,24 +19,34 @@ class RoleSelectionScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final loc = ref.watch(localizationProvider);
     final colors = context.appColors;
     return Scaffold(
-      appBar: AppBar(title: const Text('Choose Account Type')),
+      appBar: AppBar(
+        title: Text(loc.translate('chooseAccountType')),
+        actions: [
+          IconButton(
+            tooltip: loc.translate('changeLanguage'),
+            icon: const Icon(Icons.translate_rounded),
+            onPressed: () => LanguageSelectorDialog.show(context),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Padding(
           padding: AppSpacing.paddingScreen,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const OnboardingSteps(current: 1, label: 'Your role'),
+              const OnboardingSteps(current: 1, labelKey: 'stepRole'),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                'How will you use meDiAC?',
+                loc.translate('howWillYouUse'),
                 style: AppTypography.headingLarge(colors.textPrimary),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Pick the one that fits you. You can add the other later.',
+                loc.translate('pickRoleHint'),
                 style: AppTypography.bodyMedium(colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.xl),
@@ -54,14 +66,14 @@ class RoleSelectionScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Licensed Doctor / Consultant',
+                            loc.translate('doctorRole'),
                             style: AppTypography.headingSmall(
                               colors.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Find verified hospital duties near you and get booked for shifts.',
+                            loc.translate('doctorRoleDesc'),
                             style: AppTypography.bodySmall(
                               colors.textSecondary,
                             ),
@@ -94,14 +106,14 @@ class RoleSelectionScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Hospital / Clinic Coordinator',
+                            loc.translate('hospitalRole'),
                             style: AppTypography.headingSmall(
                               colors.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Post duties, review verified doctors and fill shifts quickly.',
+                            loc.translate('hospitalRoleDesc'),
                             style: AppTypography.bodySmall(
                               colors.textSecondary,
                             ),

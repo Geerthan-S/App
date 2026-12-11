@@ -88,6 +88,7 @@ class AppTheme {
 
     return ThemeData(
       fontFamily: AppTypography.fontFamily,
+      fontFamilyFallback: AppTypography.fontFamilyFallback,
       useMaterial3: true,
       brightness: brightness,
       scaffoldBackgroundColor: colors.bg,

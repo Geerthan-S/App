@@ -17,6 +17,7 @@ import '../../../core/design_system/app_buttons.dart';
 import '../../../core/design_system/app_inputs.dart';
 import '../data/doctor_repository.dart';
 import '../../../core/widgets/onboarding_steps.dart';
+import '../../../core/localization/language_provider.dart';
 import '../../../core/widgets/profile_photo.dart';
 
 class DoctorOnboardingScreen extends ConsumerStatefulWidget {
@@ -139,15 +140,16 @@ class _DoctorOnboardingScreenState
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final loc = ref.watch(localizationProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Doctor Registration')),
+      appBar: AppBar(title: Text(loc.translate('doctorRegistration'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: AppSpacing.paddingScreen,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const OnboardingSteps(current: 2, label: 'Your details'),
+              const OnboardingSteps(current: 2, labelKey: 'stepDetails'),
               const SizedBox(height: AppSpacing.lg),
               Center(
                 child: Semantics(
@@ -185,8 +187,8 @@ class _DoctorOnboardingScreenState
                         const SizedBox(height: 6),
                         Text(
                           _photoBytes == null
-                              ? 'Add your photo (optional)'
-                              : 'Change photo',
+                              ? loc.translate('addPhoto')
+                              : loc.translate('changePhoto'),
                           style: AppTypography.labelBold(colors.accent),
                         ),
                       ],
@@ -196,23 +198,23 @@ class _DoctorOnboardingScreenState
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                'Professional identity',
+                loc.translate('professionalIdentity'),
                 style: AppTypography.headingLarge(colors.textPrimary),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Enter your official details as registered with the medical council.',
+                loc.translate('officialDetailsHint'),
                 style: AppTypography.bodyMedium(colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.lg),
               AppTextField(
-                label: 'Full name (as per council registration)',
+                label: loc.translate('fullNameLabel'),
                 hintText: 'e.g. Dr. Priya Raman',
                 controller: _nameController,
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Medical council',
+                loc.translate('medicalCouncil'),
                 style: AppTypography.labelBold(colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -229,19 +231,19 @@ class _DoctorOnboardingScreenState
               ),
               const SizedBox(height: AppSpacing.md),
               AppTextField(
-                label: 'Registration number',
+                label: loc.translate('registrationNumber'),
                 hintText: 'As printed on your council certificate',
                 controller: _regNoController,
               ),
               const SizedBox(height: AppSpacing.md),
               AppTextField(
-                label: 'Primary qualifications',
+                label: loc.translate('qualifications'),
                 hintText: 'e.g. MBBS, MD',
                 controller: _qualificationController,
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Primary clinical specialty',
+                loc.translate('primarySpecialty'),
                 style: AppTypography.labelBold(colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -258,7 +260,7 @@ class _DoctorOnboardingScreenState
               ),
               const SizedBox(height: AppSpacing.md),
               AppTextField(
-                label: 'Years of clinical experience',
+                label: loc.translate('yearsExperience'),
                 hintText: 'e.g. 5',
                 controller: _experienceController,
                 keyboardType: TextInputType.number,
@@ -285,7 +287,7 @@ class _DoctorOnboardingScreenState
               ),
               const SizedBox(height: AppSpacing.xl),
               AppButton(
-                label: 'Save and continue',
+                label: loc.translate('saveContinue'),
                 isLoading: _isLoading,
                 onPressed: _submitProfile,
               ),

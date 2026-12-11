@@ -363,7 +363,7 @@ class _VerificationCenterScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (_canEdit) ...[
-                const OnboardingSteps(current: 3, label: 'Verify your registration'),
+                const OnboardingSteps(current: 3, labelKey: 'stepVerify'),
                 const SizedBox(height: AppSpacing.lg),
               ],
               // Case Status Header Card
@@ -403,7 +403,7 @@ class _VerificationCenterScreenState
 
               _StepCard(
                 number: 1,
-                title: 'Your registration details',
+                title: loc.translate('regDetails'),
                 done: _profile != null,
                 child: _profile == null
                     ? Text(
@@ -428,7 +428,7 @@ class _VerificationCenterScreenState
               const SizedBox(height: AppSpacing.md),
               _StepCard(
                 number: 2,
-                title: 'Upload your registration certificate',
+                title: loc.translate('uploadCertificate'),
                 done: _uploadedDocuments.isNotEmpty,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,7 +474,7 @@ class _VerificationCenterScreenState
               const SizedBox(height: AppSpacing.md),
               _StepCard(
                 number: 3,
-                title: 'Send for review',
+                title: loc.translate('sendForReview'),
                 done: ['submitted', 'under_review', 'approved'].contains(_caseStatus),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,7 +486,7 @@ class _VerificationCenterScreenState
                     if (_canEdit) ...[
                       const SizedBox(height: AppSpacing.md),
                       AppButton(
-                        label: 'Send for review',
+                        label: loc.translate('sendForReview'),
                         isLoading: _isSubmitting,
                         icon: Icons.send_rounded,
                         onPressed: _profile != null && _uploadedDocuments.isNotEmpty
