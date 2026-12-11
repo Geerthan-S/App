@@ -265,7 +265,7 @@ const seedDoctorSide = async (uid: string, displayName: string) => {
 
   const meridian = dutyByKey.get('meridian_er_night')!;
   for (const item of [
-    inboxItem(uid, 'welcome', 'Welcome to HealthForce', 'Sample data has been added so you can explore chats, duties and offers. It is marked as sample and will be removed after the review.', 240),
+    inboxItem(uid, 'welcome', 'Welcome to meDiAC', 'Sample data has been added so you can explore chats, duties and offers. It is marked as sample and will be removed after the review.', 240),
     inboxItem(uid, 'match', 'New duty matches your search', `${meridian.specialtyName} night shift at ${orgById.get(meridian.orgId)!.displayName}, ₹${meridian.amount} per shift.`, 90, { dutyId: dutyIdOf(meridian.key) }),
     inboxItem(uid, 'offer', 'You have been selected', `${org.displayName} selected you for ${dutyTitleOf(offerTemplate)}. Confirm within 48 hours.`, 180, { assignmentId: `demo_asg_offer_${uid}` }),
     inboxItem(uid, 'verify', 'Complete your verification', 'Upload your registration certificate so hospitals can select you.', 600),

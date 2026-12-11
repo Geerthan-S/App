@@ -111,7 +111,7 @@ class OrderCard extends StatelessWidget {
                   Text('How to pay', style: AppTypography.labelBold(colors.textPrimary)),
                   const SizedBox(height: 4),
                   SelectableText(
-                    instructions.isNotEmpty ? instructions : 'The HealthForce team will share payment details with you.',
+                    instructions.isNotEmpty ? instructions : 'The meDiAC team will share payment details with you.',
                     style: AppTypography.bodySmall(colors.textPrimary),
                   ),
                   const SizedBox(height: 4),

@@ -115,7 +115,7 @@ class _DutyPayPanelState extends State<DutyPayPanel> {
     'other': 'Other misconduct',
   };
 
-  /// A private report to HealthForce staff; the other side never sees it.
+  /// A private report to meDiAC staff; the other side never sees it.
   Future<void> _reportPrivately() async {
     final details = TextEditingController();
     String? category;
@@ -134,7 +134,7 @@ class _DutyPayPanelState extends State<DutyPayPanel> {
               children: [
                 SheetHeader(
                   title: 'Report privately',
-                  subtitle: 'Only HealthForce staff see this. It is never shown on any profile.',
+                  subtitle: 'Only meDiAC staff see this. It is never shown on any profile.',
                   onClose: () => Navigator.pop(ctx, false),
                 ),
                 Wrap(
@@ -162,7 +162,7 @@ class _DutyPayPanelState extends State<DutyPayPanel> {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: category == null || details.text.trim().length < 20 ? null : () => Navigator.pop(ctx, true),
-                    child: const Text('Send to HealthForce'),
+                    child: const Text('Send to meDiAC'),
                   ),
                 ),
               ],
@@ -174,7 +174,7 @@ class _DutyPayPanelState extends State<DutyPayPanel> {
     if (sent == true && category != null) {
       final ok = await _run('reportDutyMisconduct', {'category': category, 'details': details.text.trim()});
       if (ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report sent privately to HealthForce.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report sent privately to meDiAC.')));
       }
     }
   }
@@ -198,6 +198,9 @@ class _DutyPayPanelState extends State<DutyPayPanel> {
           if (total != null)
             Text('Agreed total ${formatInr(total)} (includes ${a['overtimeHours']} h overtime)',
                 style: AppTypography.bodySmall(colors.textSecondary)),
+          // Bookings completed before pay tracking (Dec 2026) have no record; say so rather than guess.
+          if (pay == null && a['status'] == 'completed')
+            Text('Pay not tracked for this duty', style: AppTypography.bodySmall(colors.textMuted)),
           if (pay != null)
             Text(dutyPayStatusLine(pay),
                 style: AppTypography.bodySmall(pay['status'] == 'paid' && (pay['daysLate'] as num? ?? 0) == 0

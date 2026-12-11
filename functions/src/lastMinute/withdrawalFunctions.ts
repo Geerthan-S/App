@@ -229,7 +229,7 @@ export const decideLastMinuteApproval = domainCall('decideLastMinuteApproval', a
         eventType: 'last_minute.rejected',
         targetOrganizationId: duty.organizationId,
         title: 'Last-minute request not approved',
-        body: 'HealthForce did not approve this last-minute request. Your duty stays open for regular applications.',
+        body: 'meDiAC did not approve this last-minute request. Your duty stays open for regular applications.',
         payload: { dutyId },
       });
       audit('LAST_MINUTE_APPROVAL_REJECTED');

@@ -1,9 +1,9 @@
 /**
  * The interface a regulated lender (bank or NBFC) is integrated behind.
  *
- * BLOCKED_EXTERNAL: no partner is connected. HealthForce may only act as a
+ * BLOCKED_EXTERNAL: no partner is connected. meDiAC may only act as a
  * Lending Service Provider: the lender decides, lends and collects, and money
- * moves only between the lender and bank accounts, never through HealthForce.
+ * moves only between the lender and bank accounts, never through meDiAC.
  * The `none` provider refuses every call. See docs/business/lending.md.
  */
 
@@ -22,7 +22,7 @@ export interface FinancingTerms extends FinancingParty {
   shiftEndAt: string;
 }
 
-/** The lender's Key Fact Statement, shown as received. HealthForce never computes or edits it. */
+/** The lender's Key Fact Statement, shown as received. meDiAC never computes or edits it. */
 export interface KeyFactStatement {
   documentUrl: string;
   aprPercent: number;

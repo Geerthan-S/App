@@ -157,7 +157,7 @@ export const startRazorpayPayment = domainCall('startRazorpayPayment', async (re
     keyId: process.env.RAZORPAY_KEY_ID,
     razorpayOrderId,
     amountPaise: order.totalPaise,
-    description: order.description ?? 'HealthForce',
+    description: order.description ?? 'meDiAC',
   };
 }, { requireConsent: true, secrets: SECRETS, rateLimit: { limit: 30, windowSeconds: 3600 } });
 

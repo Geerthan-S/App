@@ -1,4 +1,4 @@
-// HealthForce AI: a private clinical decision-support chat. One free question
+// meDiAC AI: a private clinical decision-support chat. One free question
 // per account, then the AI plan. A photo can be attached only after the doctor
 // confirms patient consent and that it shows no identifying details.
 
@@ -78,7 +78,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('HealthForce AI')),
+      appBar: AppBar(title: const Text('meDiAC AI')),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _status,
         builder: (context, statusSnap) {

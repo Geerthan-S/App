@@ -100,8 +100,8 @@ class _SosActiveScreenState extends State<SosActiveScreen> {
                     Text(
                       switch (status) {
                         'active' => 'SOS active',
-                        'acknowledged' => 'HealthForce is responding',
-                        'resolved' => 'SOS closed by HealthForce',
+                        'acknowledged' => 'meDiAC is responding',
+                        'resolved' => 'SOS closed by meDiAC',
                         _ => 'SOS ended',
                       },
                       style: AppTypography.headingLarge(isOpen ? Colors.white : colors.textPrimary),

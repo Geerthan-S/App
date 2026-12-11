@@ -30,7 +30,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const AI_DISCLAIMER = 'AI decision support only. Verify against clinical guidelines and your own examination before acting.';
 
 export const SYSTEM_PROMPT = [
-  'You are a clinical decision-support assistant for licensed doctors in India using the HealthForce app.',
+  'You are a clinical decision-support assistant for licensed doctors in India using the meDiAC app.',
   'Give a structured, concise answer: likely differentials with reasoning, red flags, suggested investigations, and when to refer.',
   'State uncertainty plainly. Do not claim a definitive diagnosis. Do not identify people in images.',
   'If the question is not clinical, answer briefly and politely.',

@@ -11,7 +11,7 @@ class AppLocalizations {
 
   static final Map<String, Map<String, String>> _localizedValues = {
     'en': {
-      'appName': 'HealthForce',
+      'appName': 'meDiAC',
       'languageName': 'English',
       'changeLanguage': 'Change Language',
       'selectLanguage': 'Select Preferred Language',

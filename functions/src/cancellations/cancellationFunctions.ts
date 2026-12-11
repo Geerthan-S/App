@@ -244,7 +244,7 @@ export const requestAssignmentCancellation = domainCall('requestAssignmentCancel
       title: 'Cancellation requested',
       body: status === 'open' ?
         `${who} asked to cancel the ${asg.specialtyName ?? ''} booking${offeredPaise > 0 ? ` and offers ₹${(offeredPaise / 100).toFixed(2)}` : ''}. Please agree or decline.` :
-        `${who} asked to cancel the ${asg.specialtyName ?? ''} booking close to its start. HealthForce will decide.`,
+        `${who} asked to cancel the ${asg.specialtyName ?? ''} booking close to its start. meDiAC will decide.`,
       payload: { requestId: ref.id, assignmentId, dutyId: asg.dutyId },
     });
     stageAudit(tx, {
@@ -278,7 +278,7 @@ export const respondToCancellation = domainCall('respondToCancellation', async (
     if (req.status === replay) return { status: replay, compensationStatus: req.compensationStatus ?? 'none' };
     if (req.status !== 'open') throw new DomainError('INVALID_STATE_TRANSITION', `This request is ${req.status}`, correlationId);
     if (new Date(req.respondBy).getTime() <= Date.now()) {
-      throw new DomainError('OFFER_EXPIRED', 'The time to answer has passed. HealthForce will decide.', correlationId);
+      throw new DomainError('OFFER_EXPIRED', 'The time to answer has passed. meDiAC will decide.', correlationId);
     }
     const booking = await readBooking(tx, req.assignmentId, correlationId);
     const { asg, asgSnap } = booking;
@@ -296,7 +296,7 @@ export const respondToCancellation = domainCall('respondToCancellation', async (
         eventType: 'cancellation.declined',
         ...toSide(req.requestedBy, asg),
         title: 'Cancellation declined',
-        body: 'The other side did not agree. HealthForce will review and decide. The booking stands until then.',
+        body: 'The other side did not agree. meDiAC will review and decide. The booking stands until then.',
         payload,
       });
       stageAudit(tx, {
@@ -359,9 +359,9 @@ export const expireCancellationRequest = async (requestId: string, nowMs = Date.
       updatedAt: nowTimestamp(),
     });
     tx.update(asgSnap.ref, { 'cancellation.status': 'escalated', updatedAt: nowTimestamp() });
-    const body = 'There was no answer in time. HealthForce will decide. The booking stands until then.';
+    const body = 'There was no answer in time. meDiAC will decide. The booking stands until then.';
     notifyBoth(tx, asg, `cancellation_escalated_${requestId}`, {
-      eventType: 'cancellation.escalated', title: 'Cancellation sent to HealthForce', doctorBody: body, posterBody: body,
+      eventType: 'cancellation.escalated', title: 'Cancellation sent to meDiAC', doctorBody: body, posterBody: body,
     }, { requestId, assignmentId: req.assignmentId, dutyId: req.dutyId });
     stageAudit(tx, {
       actorId: 'system:cancellations', actorRole: 'system', action: 'CANCELLATION_ESCALATED', targetType: 'assignments',
@@ -419,7 +419,7 @@ export const resolveCancellationRequest = domainCall('resolveCancellationRequest
       const asgSnap = await tx.get(assignmentRef(req.assignmentId));
       if (asgSnap.exists) tx.update(asgSnap.ref, { 'cancellation.status': 'resolved', updatedAt: nowTimestamp() });
       close('none');
-      const body = `HealthForce reviewed the cancellation request and the booking stands. ${note}`;
+      const body = `meDiAC reviewed the cancellation request and the booking stands. ${note}`;
       notifyBoth(tx, req, `cancellation_kept_${requestId}`, {
         eventType: 'cancellation.resolved', title: 'Booking stands', doctorBody: body, posterBody: body,
       }, payload);
@@ -432,7 +432,7 @@ export const resolveCancellationRequest = domainCall('resolveCancellationRequest
       });
       tx.update(booking.asgSnap.ref, { 'cancellation.status': 'resolved' });
       close(status);
-      const body = `HealthForce reviewed the request and cancelled the booking. ${note}`;
+      const body = `meDiAC reviewed the request and cancelled the booking. ${note}`;
       notifyBoth(tx, booking.asg, `cancellation_resolved_${requestId}`, {
         eventType: 'assignment.cancelled', title: 'Booking cancelled', posterBody: body,
         doctorBody: status === 'due' ? `${body} Compensation of ₹${(compensationPaise / 100).toFixed(2)} will be paid to you.` : body,

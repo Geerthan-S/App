@@ -39,7 +39,7 @@ export const lastMinuteEligibility = (
     return { ok: false, reason: `Only duties starting within ${policy.windowHours} hours qualify` };
   }
   const existing = duty.lastMinute?.status as LastMinuteStatus | undefined;
-  if (existing === 'rejected') return { ok: false, reason: 'HealthForce staff did not approve this request' };
+  if (existing === 'rejected') return { ok: false, reason: 'meDiAC staff did not approve this request' };
   if (existing && !REREQUESTABLE.includes(existing)) return { ok: false, reason: 'A confirmation request already exists for this duty' };
   return { ok: true };
 };

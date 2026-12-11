@@ -66,7 +66,7 @@ class _SafetyScreenState extends State<SafetyScreen> {
               const SosButton(),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Alerts HealthForce and, during a shift, your hospital, with your live location until you end it. In immediate danger call 112 first.',
+                'Alerts meDiAC and, during a shift, your hospital, with your live location until you end it. In immediate danger call 112 first.',
                 style: AppTypography.bodySmall(colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.lg),

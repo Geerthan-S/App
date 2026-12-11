@@ -60,7 +60,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
 
-            const GroupLabel('HealthForce'),
+            const GroupLabel('meDiAC'),
             RowGroup(
               children: [
                 ListRow(
@@ -78,7 +78,7 @@ class SettingsScreen extends ConsumerWidget {
                 ListRow(
                   icon: Icons.forum_outlined,
                   title: 'Community',
-                  subtitle: 'Doctor channels and HealthForce AI',
+                  subtitle: 'Doctor channels and meDiAC AI',
                   onTap: () => context.push('/channels'),
                 ),
               ],

@@ -1,5 +1,5 @@
 // Cancelling a confirmed booking: either side asks, the other agrees or
-// declines, and HealthForce staff decide when they do not agree.
+// declines, and meDiAC staff decide when they do not agree.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/config/backend_config.dart';

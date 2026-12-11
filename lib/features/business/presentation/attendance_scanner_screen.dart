@@ -68,7 +68,7 @@ class _AttendanceScannerScreenState extends State<AttendanceScannerScreen> {
           orElse: () => '',
         );
     if (raw.isEmpty) {
-      setState(() => _status = 'That is not a HealthForce attendance code.');
+      setState(() => _status = 'That is not a meDiAC attendance code.');
       return;
     }
     setState(() {

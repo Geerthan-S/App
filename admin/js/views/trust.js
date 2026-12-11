@@ -61,7 +61,7 @@ function openSos(incident, onDone) {
     actions.push(h('button', {
       class: 'btn btn-primary', type: 'button',
       onclick: () => actionDialog({
-        title: 'Acknowledge this SOS?', message: 'The doctor is told that HealthForce is responding.', reason: false, notes: false, confirmLabel: 'Acknowledge',
+        title: 'Acknowledge this SOS?', message: 'The doctor is told that meDiAC is responding.', reason: false, notes: false, confirmLabel: 'Acknowledge',
         onConfirm: () => invoke('acknowledgeSos', { incidentId: incident.incidentId }),
       }).then(ok => { if (ok) { modal.close(); toast('Acknowledged.'); onDone(); } }),
     }, 'Acknowledge'));

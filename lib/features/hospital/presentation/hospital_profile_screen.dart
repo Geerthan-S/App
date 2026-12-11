@@ -171,7 +171,7 @@ class _HospitalProfileScreenState extends State<HospitalProfileScreen> {
         final caseId = await _ensureCase(orgId);
         await _functions.httpsCallable('submitVerificationCase').call<Map<String, dynamic>>({'caseId': caseId});
         await _load();
-        _toast('Submitted. A HealthForce admin will review your hospital.');
+        _toast('Submitted. A meDiAC admin will review your hospital.');
       } catch (e) {
         _toast(callableErrorMessage(e, 'Could not submit. Try again.'));
       }
@@ -371,7 +371,7 @@ class _DetailsFormState extends State<_DetailsForm> {
           const SizedBox(height: 4),
           Text('Register your hospital', style: AppTypography.headingMedium(colors.textPrimary)),
           const SizedBox(height: AppSpacing.xs),
-          Text('Use the details on your establishment registration. A HealthForce admin checks them against the official register.',
+          Text('Use the details on your establishment registration. A meDiAC admin checks them against the official register.',
               style: AppTypography.bodySmall(colors.textSecondary)),
           const SizedBox(height: AppSpacing.md),
           AppTextField(label: 'Legal name', hintText: 'As on the registration certificate', controller: _legal, validator: (v) => _required(v, 2)),
@@ -505,7 +505,7 @@ class _Steps extends StatelessWidget {
               iconColor: status == 'draft' || status == 'needs_information' ? null : AppColors.emerald,
               title: '3. Submit for review',
               subtitle: switch (status) {
-                'draft' => 'Send your hospital to a HealthForce admin',
+                'draft' => 'Send your hospital to a meDiAC admin',
                 'needs_information' => 'Update what was asked, then submit again',
                 _ => 'Submitted',
               },
@@ -581,7 +581,7 @@ class _StatusExplainer extends StatelessWidget {
     final cleanReason = reason?.split(':').skip(1).join(':').trim();
     final text = switch (status) {
       'draft' => 'Finish the steps below and submit. You can save draft duties meanwhile; publishing needs approval.',
-      'submitted' || 'under_review' => 'A HealthForce admin is checking your hospital against the official register. You will be notified of the decision.',
+      'submitted' || 'under_review' => 'A meDiAC admin is checking your hospital against the official register. You will be notified of the decision.',
       'needs_information' => 'The reviewer asked for more information${cleanReason == null || cleanReason.isEmpty ? '' : ': $cleanReason'}.',
       'approved' => 'Your hospital is verified. You can publish duties and select doctors.',
       'rejected' => 'Verification was not approved${cleanReason == null || cleanReason.isEmpty ? '' : ': $cleanReason'}. Contact support to appeal.',

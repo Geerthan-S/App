@@ -122,7 +122,7 @@ export const scanAttendanceCode = domainCall('scanAttendanceCode', async (reques
   const parsed = ScanSchema.safeParse(request.data);
   if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Invalid scan', correlationId);
   const codeId = codeIdFrom(parsed.data.code);
-  if (!codeId) throw new DomainError('ATTENDANCE_CODE_INVALID', 'This is not a HealthForce attendance code', correlationId);
+  if (!codeId) throw new DomainError('ATTENDANCE_CODE_INVALID', 'This is not a meDiAC attendance code', correlationId);
   const location = parsed.data.location ?? null;
   const policy = await getBusinessConfig('attendance_policy');
 

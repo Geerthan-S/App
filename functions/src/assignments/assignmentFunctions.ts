@@ -610,7 +610,7 @@ const runCancellation = async (request: CallableRequest, staffOnly: boolean) => 
         eventType: 'assignment.cancelled',
         targetOrganizationId: asg.organizationId,
         title: 'Duty Assignment Cancelled',
-        body: isDoctor ? 'The selected doctor cancelled this duty assignment' : 'HealthForce cancelled this duty assignment',
+        body: isDoctor ? 'The selected doctor cancelled this duty assignment' : 'meDiAC cancelled this duty assignment',
         payload,
       });
     }
@@ -620,7 +620,7 @@ const runCancellation = async (request: CallableRequest, staffOnly: boolean) => 
         eventType: 'assignment.cancelled',
         targetUserId: asg.doctorId,
         title: 'Duty Assignment Cancelled',
-        body: `${isStaff ? 'HealthForce' : asg.facilityName ?? 'The hospital'} cancelled your duty assignment`,
+        body: `${isStaff ? 'meDiAC' : asg.facilityName ?? 'The hospital'} cancelled your duty assignment`,
         payload,
       });
     }

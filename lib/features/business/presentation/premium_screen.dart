@@ -294,7 +294,7 @@ class _StandbyCardState extends State<_StandbyCard> {
             children: [
               Text('I\'m ready for any relieving duty on:', style: AppTypography.labelBold(colors.textPrimary)),
               const SizedBox(height: 4),
-              Text('Only HealthForce staff see this list. When a hospital needs a doctor at short notice, you are alerted and the first to accept gets the duty.',
+              Text('Only meDiAC staff see this list. When a hospital needs a doctor at short notice, you are alerted and the first to accept gets the duty.',
                   style: AppTypography.bodySmall(colors.textMuted)),
               const SizedBox(height: AppSpacing.sm),
               Wrap(

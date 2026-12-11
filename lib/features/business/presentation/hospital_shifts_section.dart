@@ -307,7 +307,7 @@ class _AttendanceQrSheetState extends State<AttendanceQrSheet> {
         children: [
           SheetHeader(
             title: widget.checkIn ? 'Check-in code' : 'Check-out code',
-            subtitle: 'Ask the doctor to scan this in the HealthForce app.',
+            subtitle: 'Ask the doctor to scan this in the meDiAC app.',
             onClose: () => Navigator.pop(context),
           ),
           const SizedBox(height: AppSpacing.lg),

@@ -37,7 +37,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
       final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(data)));
       final stamp = DateFormat('yyyyMMdd-HHmm').format(DateTime.now());
       final path = await FilePicker.platform.saveFile(
-        dialogTitle: 'Save your HealthForce data',
+        dialogTitle: 'Save your meDiAC data',
         fileName: 'healthforce-data-$stamp.json',
         bytes: bytes,
       );

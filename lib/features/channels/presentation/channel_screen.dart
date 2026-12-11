@@ -225,7 +225,7 @@ class _ChannelScreenState extends State<ChannelScreen> {
               if (!mine && !_chat.isDirect) item('direct', Icons.chat_bubble_outline, 'Message privately'),
               item('deleteMe', Icons.delete_outline, 'Delete for me'),
               if (canModerate || (mine && inWindow)) item('deleteAll', Icons.delete_forever_outlined, 'Delete for everyone'),
-              if (!mine) item('report', Icons.flag_outlined, 'Report to HealthForce'),
+              if (!mine) item('report', Icons.flag_outlined, 'Report to meDiAC'),
             ]),
           ),
         );

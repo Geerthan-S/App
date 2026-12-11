@@ -90,7 +90,7 @@ class _LastMinuteButtonState extends State<LastMinuteButton> {
                 })
               else
                 Text(result['status'] == 'pending_approval'
-                    ? 'Several recent requests were withdrawn, so HealthForce checks this one first. Nothing is charged until it is approved.'
+                    ? 'Several recent requests were withdrawn, so meDiAC checks this one first. Nothing is charged until it is approved.'
                     : 'Standby doctors are being alerted now.'),
               const SizedBox(height: AppSpacing.sm),
               Text(result['terms'] as String? ?? '', style: AppTypography.bodySmall(ctx.appColors.textMuted)),

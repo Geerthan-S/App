@@ -95,7 +95,7 @@ class _CancellationCardState extends State<CancellationCard> {
         title: Text(accept ? 'Agree to cancel?' : 'Decline the cancellation?'),
         content: Text(accept
             ? 'The booking ends for both of you and the seat opens again.'
-            : 'HealthForce will review the request and decide. The booking stands until then.'),
+            : 'meDiAC will review the request and decide. The booking stands until then.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
           ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(accept ? 'Agree' : 'Decline')),
@@ -107,7 +107,7 @@ class _CancellationCardState extends State<CancellationCard> {
     setState(() => _busy = true);
     try {
       await CancellationRepository.respond(widget.request['requestId'] as String, accept: accept);
-      messenger.showSnackBar(SnackBar(content: Text(accept ? 'Booking cancelled by agreement.' : 'Sent to HealthForce for a decision.')));
+      messenger.showSnackBar(SnackBar(content: Text(accept ? 'Booking cancelled by agreement.' : 'Sent to meDiAC for a decision.')));
     } on FirebaseFunctionsException catch (e) {
       messenger.showSnackBar(SnackBar(backgroundColor: AppColors.rose, content: Text(e.message ?? 'Could not send your answer.')));
     } catch (_) {
@@ -128,8 +128,8 @@ class _CancellationCardState extends State<CancellationCard> {
     final offered = (r['offeredCompensationPaise'] as num? ?? 0);
     final respondBy = parseIsoLocal(r['respondBy']);
     final (label, color) = switch (status) {
-      'declined' => ('Declined · HealthForce is deciding', AppColors.amber),
-      'escalated' => ('HealthForce is deciding', AppColors.amber),
+      'declined' => ('Declined · meDiAC is deciding', AppColors.amber),
+      'escalated' => ('meDiAC is deciding', AppColors.amber),
       _ => (mine ? 'Waiting for the other side' : 'Needs your answer', AppColors.amber),
     };
     return AppCard(
@@ -224,7 +224,7 @@ class _RequestSheetState extends State<_RequestSheet> {
       if (!mounted) return;
       Navigator.pop(context);
       messenger.showSnackBar(SnackBar(
-        content: Text(result['status'] == 'open' ? 'Sent. The other side has been asked to agree.' : 'Sent to HealthForce: it is too close to the shift to wait for an answer.'),
+        content: Text(result['status'] == 'open' ? 'Sent. The other side has been asked to agree.' : 'Sent to meDiAC: it is too close to the shift to wait for an answer.'),
       ));
     } on FirebaseFunctionsException catch (e) {
       if (mounted) setState(() => _error = e.message ?? 'Could not send the request.');
@@ -247,7 +247,7 @@ class _RequestSheetState extends State<_RequestSheet> {
           children: [
             SheetHeader(
               title: 'Request cancellation',
-              subtitle: 'The other side is asked to agree. If they do not, HealthForce decides.',
+              subtitle: 'The other side is asked to agree. If they do not, meDiAC decides.',
               onClose: () => Navigator.pop(context),
             ),
             for (final entry in cancellationReasons[widget.side]!.entries)
@@ -264,7 +264,7 @@ class _RequestSheetState extends State<_RequestSheet> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: 'Why are you cancelling? (at least $_minChars characters)',
-                helperText: 'The other side and HealthForce see this. Profiles show only the reason type.',
+                helperText: 'The other side and meDiAC see this. Profiles show only the reason type.',
               ),
             ),
             if (!_isPoster && _minimum > 0) ...[

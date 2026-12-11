@@ -1,5 +1,5 @@
 /**
- * HealthForce Admin — staff workspace.
+ * meDiAC Admin — staff workspace.
  *
  * Boot → sign-in (password + authenticator) → workspace. Sections are listed
  * in NAV; each renders into #content from live, server-authorized callables.
@@ -275,7 +275,7 @@ async function render() {
   buildNav();
   const content = clear($('content'));
   content.append(loading());
-  document.title = `${section.label} · HealthForce Admin`;
+  document.title = `${section.label} · meDiAC Admin`;
   const ctx = {
     param, navigate, refreshCounts,
     isCurrent: () => seq === renderSeq,

@@ -86,7 +86,7 @@ class _AppReleaseGateState extends State<AppReleaseGate> {
         title: 'Back shortly',
         message: (maintenance?['message'] as String?)?.trim().isNotEmpty == true
             ? maintenance!['message'] as String
-            : 'HealthForce is down for planned maintenance. Your duties and applications are safe.',
+            : 'meDiAC is down for planned maintenance. Your duties and applications are safe.',
       );
     }
 
@@ -96,7 +96,7 @@ class _AppReleaseGateState extends State<AppReleaseGate> {
       return _GateScreen(
         icon: Icons.system_update_outlined,
         title: 'Update required',
-        message: 'This version ($_installedVersion) is no longer supported. Update to $minimum or later to keep using HealthForce.',
+        message: 'This version ($_installedVersion) is no longer supported. Update to $minimum or later to keep using meDiAC.',
         actionLabel: url == null ? null : 'Update now',
         onAction: url == null ? null : () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
       );

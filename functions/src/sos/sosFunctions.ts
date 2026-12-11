@@ -354,7 +354,7 @@ export const acknowledgeSos = domainCall('acknowledgeSos', async (request: Calla
   if (!id.success) throw new DomainError('VALIDATION_FAILED', 'incidentId is required', correlationId);
   await staffTransition(request, {
     incidentId: id.data, from: ['active'], to: 'acknowledged', note: null,
-    title: 'HealthForce has seen your SOS', body: 'Our team is responding. Call 112 if you are in immediate danger.',
+    title: 'meDiAC has seen your SOS', body: 'Our team is responding. Call 112 if you are in immediate danger.',
   });
   return { success: true, incidentId: id.data, status: 'acknowledged' };
 }, { audience: 'staff' });
@@ -368,7 +368,7 @@ export const resolveSos = domainCall('resolveSos', async (request: CallableReque
   if (!parsed.success) throw new DomainError('VALIDATION_FAILED', 'Add a note about how it was resolved', correlationId);
   await staffTransition(request, {
     incidentId: parsed.data.incidentId, from: OPEN_SOS, to: 'resolved', note: parsed.data.note,
-    title: 'SOS closed', body: 'HealthForce closed this SOS. Press SOS again if you still need help.',
+    title: 'SOS closed', body: 'meDiAC closed this SOS. Press SOS again if you still need help.',
   });
   return { success: true, incidentId: parsed.data.incidentId, status: 'resolved' };
 }, { audience: 'staff' });

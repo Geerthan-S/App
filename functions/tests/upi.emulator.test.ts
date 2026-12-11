@@ -101,7 +101,7 @@ describeWithEmulator('direct UPI payments', () => {
     const doctor = await call<{ amountPaise: number }>(startUpiPayment, 'doc1', { orderId: 'dutydoc_a1' });
     expect(hospital.amountPaise).toBe(5782);
     expect(doctor.amountPaise).toBe(5783);
-    expect(hospital.upiLink).toBe('upi://pay?pa=healthforce%40icici&pn=HealthForce&am=57.82&cu=INR&tn=HealthForce+duty_a1&tr=duty_a1');
+    expect(hospital.upiLink).toBe('upi://pay?pa=healthforce%40icici&pn=HealthForce&am=57.82&cu=INR&tn=meDiAC+duty_a1&tr=duty_a1');
     expect((await call<{ amountPaise: number }>(startUpiPayment, 'staff1', { orderId: 'duty_a1' })).amountPaise).toBe(5782);
   });
 

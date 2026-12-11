@@ -96,7 +96,7 @@ export async function renderDashboard(root, ctx) {
   const hero = h('section', { class: 'hero' },
     h('div', {},
       h('div', { class: 'hero-kicker' }, `Welcome back, ${name}`),
-      h('h1', { class: 'hero-title' }, 'HealthForce Operations'),
+      h('h1', { class: 'hero-title' }, 'meDiAC Operations'),
       h('p', { class: 'hero-text' },
         attention.items.length
           ? [h('strong', {}, `${attention.items.length} item${attention.items.length === 1 ? '' : 's'}`), ' need attention across verification, reports and delivery.']

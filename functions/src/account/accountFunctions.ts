@@ -216,7 +216,7 @@ export const deleteMyAccount = domainCall('deleteMyAccount', async (request: Cal
     (m.data()?.status === undefined || m.data()?.status === 'active'));
   if (ownsActive) {
     throw new DomainError('INVALID_STATE_TRANSITION',
-      'You own a hospital on HealthForce. Transfer ownership or contact support before deleting your account.', correlationId);
+      'You own a hospital on meDiAC. Transfer ownership or contact support before deleting your account.', correlationId);
   }
 
   // Writes are chunked: a batch holds at most 500 operations.

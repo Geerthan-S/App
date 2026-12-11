@@ -701,7 +701,7 @@ class _VerificationCallout extends StatelessWidget {
         final (title, body, action) = switch (status) {
           'submitted' || 'under_review' => (
               'Verification in review',
-              'A HealthForce admin is checking your hospital. You can prepare draft duties; publishing unlocks once approved.',
+              'A meDiAC admin is checking your hospital. You can prepare draft duties; publishing unlocks once approved.',
               'View status',
             ),
           'needs_information' => ('More information needed', 'The reviewer asked for changes before approving your hospital.', 'See what is needed'),

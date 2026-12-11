@@ -21,7 +21,7 @@ import { openModal, errorMessage } from './ui.js';
 // Must match scripts/set-admin-login.mjs.
 const ADMIN_LOGIN_DOMAIN = 'admin.doctor-c7c29.web.app';
 const REGION = 'asia-south1'; // must match setGlobalOptions in functions/src/index.ts
-const ISSUER = 'HealthForce Admin';
+const ISSUER = 'meDiAC Admin';
 
 export const toLoginEmail = username =>
   (username.includes('@') ? username : `${username}@${ADMIN_LOGIN_DOMAIN}`).trim().toLowerCase();

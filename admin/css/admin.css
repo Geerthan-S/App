@@ -1,4 +1,4 @@
-/* HealthForce Admin — warm neutral design system shared with the mobile app
+/* meDiAC Admin — warm neutral design system shared with the mobile app
  * (lib/core/design_system): warm canvas, white surfaces, near-black ink for
  * primary actions and the one hero surface per page, lime used sparingly for
  * the most important highlight. Status colors stay muted.
@@ -145,6 +145,8 @@ fieldset.box legend { padding: 0 6px; font-size: 12px; font-weight: 700; color: 
   width: 40px; height: 40px; border-radius: 12px; background: var(--ink); color: var(--lime);
   display: grid; place-items: center; flex: none;
 }
+/* The meDiAC mark (assets/brand), used in place of the drawn icon. */
+.brand-logo { width: 40px; height: 40px; object-fit: contain; flex: none; }
 .brand-name { font-family: var(--font-head); font-weight: 800; font-size: 17px; }
 .brand-sub { font-size: 12px; color: var(--text-3); }
 .auth-card .brand { margin-bottom: 28px; }

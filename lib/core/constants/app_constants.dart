@@ -3,7 +3,7 @@
  */
 
 class AppConstants {
-  static const String appName = 'HealthForce';
+  static const String appName = 'meDiAC';
   static const String packageName = 'com.geerthan.healthcareworkforce';
   static const String currentConsentVersion = 'v1.0_2026';
 

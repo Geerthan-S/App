@@ -206,7 +206,7 @@ export const BUSINESS_DEFAULTS = {
     gstRatePercent: 18,
     manualInstructions: '',
     upiId: '',
-    upiPayeeName: 'HealthForce',
+    upiPayeeName: 'meDiAC',
     bankAlertDomains: [],
     bankAccountLast4: '',
     dutyPaymentDueDays: 3,

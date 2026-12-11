@@ -4,6 +4,7 @@
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../../core/widgets/mediac_wordmark.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/design_system/app_colors.dart';
@@ -155,24 +156,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: AppSpacing.xl),
                     Row(
                       children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: colors.highlight,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'HealthForce',
-                          style: AppTypography.headingSmall(colors.textPrimary),
-                        ),
+                        Image.asset('assets/brand/mediac_mark.png', width: 36, height: 36, semanticLabel: 'meDiAC logo'),
+                        const SizedBox(width: 10),
+                        const MediacWordmark(),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     Text(
-                      'Healthcare Workforce Platform',
+                      'Healthcare · Opportunities · Network',
                       style: AppTypography.display(colors.textPrimary),
                     ),
                     const SizedBox(height: AppSpacing.xs),

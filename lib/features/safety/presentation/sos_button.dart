@@ -126,7 +126,7 @@ class _SosCountdownState extends State<SosCountdown> {
                       style: AppTypography.display(Colors.white).copyWith(fontSize: 96, height: 1.3))
                 else
                   const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator(color: Colors.white))),
-                Text('HealthForce and your hospital are alerted, with your location.', textAlign: TextAlign.center, style: AppTypography.bodyMedium(Colors.white)),
+                Text('meDiAC and your hospital are alerted, with your location.', textAlign: TextAlign.center, style: AppTypography.bodyMedium(Colors.white)),
               ] else
                 Text(_error!, textAlign: TextAlign.center, style: AppTypography.headingSmall(Colors.white)),
               const SizedBox(height: 48),

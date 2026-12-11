@@ -11,7 +11,7 @@ class DeviceLocation {
           intervalDuration: const Duration(seconds: 15),
           foregroundNotificationConfig: const ForegroundNotificationConfig(
             notificationTitle: 'SOS active',
-            notificationText: 'HealthForce is sharing your location until you end the SOS.',
+            notificationText: 'meDiAC is sharing your location until you end the SOS.',
             notificationChannelName: 'SOS location sharing',
             enableWakeLock: true,
             setOngoing: true,

@@ -45,7 +45,7 @@ class PushMessageHandler {
     final eventType = message.data['eventType'] as String? ?? '';
     final context = rootNavigatorKey.currentContext;
     if (context == null || !isUrgentPush(eventType)) return;
-    final title = message.notification?.title ?? 'HealthForce';
+    final title = message.notification?.title ?? 'meDiAC';
     final body = message.notification?.body ?? '';
     if (eventType == 'sos.triggered') {
       showSosAlert(context, title: title, body: body);

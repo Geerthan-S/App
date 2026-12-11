@@ -47,7 +47,7 @@ class FinancingRepository {
 const financingConsents = <String, String>{
   'kfs_read': 'I have read the Key Fact Statement.',
   'credit_check': 'The lender may check my credit information.',
-  'data_sharing_with_lender': 'HealthForce may share this booking and its attendance record with the lender.',
+  'data_sharing_with_lender': 'meDiAC may share this booking and its attendance record with the lender.',
   'cooling_off_understood': 'I know I can exit within the cooling-off period without a penalty.',
 };
 

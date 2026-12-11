@@ -48,10 +48,10 @@ const creditRef = (reference: string) => db().collection('upiCredits').doc(refer
 export const upiLink = (policy: Pick<PaymentPolicy, 'upiId' | 'upiPayeeName'>, amountPaise: number, orderId: string): string => {
   const params = new URLSearchParams({
     pa: policy.upiId,
-    pn: policy.upiPayeeName || 'HealthForce',
+    pn: policy.upiPayeeName || 'meDiAC',
     am: (amountPaise / 100).toFixed(2),
     cu: 'INR',
-    tn: `HealthForce ${orderId}`.slice(0, 50),
+    tn: `meDiAC ${orderId}`.slice(0, 50),
     tr: orderId.slice(0, 35),
   });
   return `upi://pay?${params.toString()}`;

@@ -48,7 +48,7 @@ class _RazorpayPayButtonState extends State<RazorpayPayButton> {
         'order_id': checkout['razorpayOrderId'],
         'amount': checkout['amountPaise'],
         'currency': 'INR',
-        'name': 'HealthForce',
+        'name': 'meDiAC',
         'description': checkout['description'],
       });
     } catch (e) {

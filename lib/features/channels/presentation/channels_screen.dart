@@ -203,7 +203,7 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
               ListRow(
                 icon: Icons.auto_awesome_outlined,
                 iconColor: AppColors.amber,
-                title: 'HealthForce AI',
+                title: 'meDiAC AI',
                 subtitle: 'Ask a clinical question or share a de-identified photo',
                 onTap: () => context.push('/ai-assistant'),
               ),
