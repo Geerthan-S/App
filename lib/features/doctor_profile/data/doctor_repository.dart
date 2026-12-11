@@ -63,6 +63,7 @@ class DoctorRepository {
           (snap) => snap.docs.map((doc) {
             final d = doc.data();
             return {
+              'feedbackId': doc.id,
               'reviewerName': d['reviewerName'] as String? ?? 'Anonymous',
               'rating': (d['rating'] as num?)?.toInt() ?? 5,
               'comment': d['comment'] as String? ?? '',

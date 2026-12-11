@@ -49,7 +49,7 @@ class ThemeSelectorDialog extends ConsumerWidget {
   ];
 
   static void show(BuildContext context) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       useRootNavigator: true,
       context: context,
       builder: (context) => const ThemeSelectorDialog(),

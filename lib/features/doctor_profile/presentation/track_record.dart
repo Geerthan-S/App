@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'review_sheet.dart' show lowRatingReasons;
 import 'package:intl/intl.dart';
+import '../../../core/widgets/report_sheet.dart';
 import '../../../core/widgets/ui_kit.dart' show AssuredBadge;
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
@@ -360,6 +361,7 @@ class DoctorPublicProfileScreen extends StatelessWidget {
                         ],
                         const SizedBox(height: 4),
                         Text('${r['comment']}', style: AppTypography.bodyMedium(colors.textSecondary)),
+                        ReportReviewButton(feedbackId: r['feedbackId']),
                       ],
                     ),
                   ),

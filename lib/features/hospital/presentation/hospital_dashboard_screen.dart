@@ -16,6 +16,9 @@ import '../../../core/design_system/app_cards.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/language_selector_dialog.dart';
+import '../../../core/widgets/ui_kit.dart';
+import '../../home/presentation/home_screen.dart' show NotificationBell;
+import '../../chat/presentation/chats_screen.dart' show ChatButton;
 import '../../../core/localization/language_provider.dart';
 import '../data/hospital_repository.dart';
 import 'edit_duty_sheet.dart';
@@ -56,7 +59,7 @@ class _HospitalDashboardScreenState
   }
 
   void _publishSelection() => currentHospital.value =
-      _selectedOrgId == null ? null : (id: _selectedOrgId!, name: _selectedOrgName ?? '');
+      _selectedOrgId == null ? null : (id: _selectedOrgId!, name: _selectedOrgName);
 
   Future<void> _loadOrgs() async {
     try {
@@ -349,106 +352,102 @@ class _HospitalDashboardScreenState
       );
     }
 
+    final verified = _selectedOrg?['verificationState'] == 'approved';
+    final solo = _selectedOrg?['organizationType'] == 'solo_practice';
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.translate('hospitalOperations')),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.translate_outlined),
-            onPressed: () => LanguageSelectorDialog.show(context),
-          ),
-          IconButton(
-            icon: const Icon(Icons.local_hospital_outlined),
-            tooltip: 'Hospital Profile & Facilities',
-            onPressed: () => context.push('/hospital-profile'),
-          ),
-        ],
-      ),
+      backgroundColor: colors.bg,
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: AppSpacing.paddingScreen.copyWith(bottom: AppSpacing.navBarClearance),
+          padding: AppSpacing.paddingScreen.copyWith(top: 12, bottom: AppSpacing.navBarClearance),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Org selector if multiple
-              if (_organizations.length > 1)
-                DropdownButtonFormField<String>(
-                  value: _selectedOrgId,
-                  decoration: InputDecoration(
-                    labelText: 'Organization',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
+              // Same header language as the doctor home: avatar, round actions, live headline.
+              Row(
+                children: [
+                  Semantics(
+                    button: true,
+                    label: 'Hospital profile',
+                    child: GestureDetector(
+                      onTap: () async {
+                        await context.push('/hospital-profile');
+                        if (mounted) _loadOrgs();
+                      },
+                      child: InitialsAvatar(name: _selectedOrgName, size: 44),
                     ),
                   ),
+                  const Spacer(),
+                  CircleIconButton(
+                    icon: Icons.translate_outlined,
+                    tooltip: 'Language',
+                    onPressed: () => LanguageSelectorDialog.show(context),
+                  ),
+                  const SizedBox(width: 8),
+                  const ChatButton(),
+                  const SizedBox(width: 8),
+                  const NotificationBell(),
+                ],
+              ),
+              const SizedBox(height: 20),
+              if (_organizations.length > 1)
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedOrgId,
+                  decoration: const InputDecoration(labelText: 'Organization'),
                   items: _organizations
                       .map(
                         (o) => DropdownMenuItem<String>(
                           value: o['organizationId'] as String,
-                          child: Text(
-                            o['displayName'] as String? ??
-                                o['legalName'] as String? ??
-                                '',
-                          ),
+                          child: Text(o['displayName'] as String? ?? o['legalName'] as String? ?? ''),
                         ),
                       )
                       .toList(),
                   onChanged: (v) => setState(() {
                     _selectedOrgId = v;
-                    final org = _organizations.firstWhere(
-                      (o) => o['organizationId'] == v,
-                      orElse: () => {},
-                    );
-                    _selectedOrgName =
-                        org['displayName'] as String? ??
-                        org['legalName'] as String? ??
-                        '';
+                    final org = _organizations.firstWhere((o) => o['organizationId'] == v, orElse: () => {});
+                    _selectedOrgName = org['displayName'] as String? ?? org['legalName'] as String? ?? '';
                     _publishSelection();
                   }),
                 )
               else
-                AppCard(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _selectedOrgName,
-                              style: AppTypography.headingSmall(
-                                colors.textPrimary,
-                              ),
-                            ),
-                            Text(
-                              _selectedOrg?['verificationState'] == 'approved'
-                                  ? (_selectedOrg?['organizationType'] == 'solo_practice' ? 'Verified doctor' : 'Verified hospital')
-                                  : 'Verification pending',
-                              style: AppTypography.bodySmall(
-                                _selectedOrg?['verificationState'] == 'approved'
-                                    ? AppColors.emerald
-                                    : AppColors.amber,
-                              ),
-                            ),
-                          ],
-                        ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _selectedOrgName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodyMedium(colors.textSecondary).copyWith(fontSize: 14),
                       ),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.apartment_outlined, size: 16),
-                        label: const Text('Manage'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colors.accent,
-                        ),
-                        onPressed: () async {
-                          await context.push('/hospital-profile');
-                          if (mounted) _loadOrgs();
-                        },
+                    ),
+                    const SizedBox(width: 6),
+                    if (verified) const VerifiedMark(),
+                  ],
+                ),
+              const SizedBox(height: 4),
+              StreamBuilder<List<Map<String, dynamic>>>(
+                stream: HospitalRepository.watchOrgDuties(_selectedOrgId!),
+                builder: (context, snap) {
+                  final duties = snap.data ?? const [];
+                  final open = duties.fold<int>(0, (n, d) => n + ((d['remainingHeadcount'] as num?)?.toInt() ?? 0));
+                  return Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '${duties.length} ${duties.length == 1 ? 'duty' : 'duties'} posted\n'),
+                      TextSpan(
+                        text: open == 0 ? 'All positions filled' : '$open ${open == 1 ? 'position' : 'positions'} open',
+                        style: TextStyle(color: colors.textMuted),
                       ),
-                    ],
+                    ]),
+                    style: AppTypography.display(colors.textPrimary),
+                  );
+                },
+              ),
+              if (!verified)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    solo ? 'Doctor verification pending' : 'Hospital verification pending',
+                    style: AppTypography.bodySmall(AppColors.amber),
                   ),
                 ),
               const SizedBox(height: AppSpacing.lg),
@@ -471,10 +470,7 @@ class _HospitalDashboardScreenState
               const SizedBox(height: AppSpacing.lg),
 
               // Active duties
-              Text(
-                loc.translate('activeDuties'),
-                style: AppTypography.headingSmall(colors.textPrimary),
-              ),
+              SectionHeader(title: loc.translate('activeDuties')),
               const SizedBox(height: AppSpacing.sm),
               StreamBuilder<List<Map<String, dynamic>>>(
                 stream: HospitalRepository.watchOrgDuties(_selectedOrgId!),
@@ -545,12 +541,13 @@ class _HospitalDashboardScreenState
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  '${duty['remainingHeadcount']} slot open',
-                                  style: AppTypography.bodySmall(
-                                    AppColors.amber,
-                                  ),
-                                ),
+                                Builder(builder: (_) {
+                                  final open = (duty['remainingHeadcount'] as num?)?.toInt() ?? 0;
+                                  return Text(
+                                    open == 0 ? 'All slots filled' : '$open ${open == 1 ? 'slot' : 'slots'} open',
+                                    style: AppTypography.bodySmall(open == 0 ? colors.textMuted : AppColors.amber),
+                                  );
+                                }),
                                 OutlinedButton.icon(
                                   icon: const Icon(
                                     Icons.people_outline_outlined,
@@ -587,10 +584,7 @@ class _HospitalDashboardScreenState
               const SizedBox(height: AppSpacing.lg),
 
               // Completed assignments — review doctors
-              Text(
-                'Completed Assignments',
-                style: AppTypography.headingSmall(colors.textPrimary),
-              ),
+              const SectionHeader(title: 'Completed duties'),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Leave a review for doctors after their shift ends.',

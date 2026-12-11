@@ -27,10 +27,18 @@ const OPEN_ASSIGNMENT_STATUSES = ['selected', 'confirmed', 'active'];
 /** Moderation actions only apply to the kind of target they act on. */
 const ACTION_TARGET_TYPES: Record<string, string[]> = {
   hide_duty: ['duty'],
-  warn_user: ['user', 'organization'],
-  suspend_user: ['user'],
-  dismiss: ['duty', 'user', 'organization'],
+  // Duty-chat messages and review comments (store UGC rule: remove reported content and eject the author).
+  remove_content: ['message', 'review'],
+  warn_user: ['user', 'organization', 'message', 'review'],
+  suspend_user: ['user', 'message', 'review'],
+  dismiss: ['duty', 'user', 'organization', 'message', 'review'],
 };
+
+/** Who a suspension applies to: the reported user, or the author of the reported content. */
+const suspendTargetOf = (report: FirebaseFirestore.DocumentData): string | null =>
+  report.targetType === 'user' ? report.targetId : (report.subjectUserId ?? null);
+
+const REMOVED_TEXT = 'This message was removed by meDiAC moderation.';
 
 /** A bare lowercase hostname such as `registry.nmc.org.in`: no scheme, path, port or wildcard. */
 const HOSTNAME_PATTERN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -192,9 +200,24 @@ export const submitModerationAction = domainCall('submitModerationAction', async
     if (!ACTION_TARGET_TYPES[action].includes(data.targetType)) {
       throw new DomainError('VALIDATION_FAILED', `Action ${action} does not apply to a ${data.targetType} report`, correlationId);
     }
-    if (action === 'suspend_user' && data.targetId === adminUid) {
+    const suspendUid = action === 'suspend_user' ? suspendTargetOf(data) : null;
+    if (action === 'suspend_user' && (!suspendUid || !DocIdSchema.safeParse(suspendUid).success)) {
+      throw new DomainError('VALIDATION_FAILED', 'This report has no author to suspend', correlationId);
+    }
+    if (suspendUid === adminUid) {
       throw new DomainError('PERMISSION_DENIED', 'Administrators cannot suspend themselves', correlationId);
     }
+    const contentRef = action !== 'remove_content' ? null
+      : data.targetType === 'review' ? db().collection('feedback').doc(data.targetId)
+        : typeof data.conversationId === 'string' && data.conversationId
+          ? db().collection('conversations').doc(data.conversationId).collection('messages').doc(data.targetId) : null;
+    const content = contentRef ? await tx.get(contentRef) : null;
+    if (action === 'remove_content' && !content?.exists) {
+      throw new DomainError('RESOURCE_NOT_FOUND', 'The reported content no longer exists', correlationId);
+    }
+    // A removed chat message may also be the thread's preview line.
+    const thread = action === 'remove_content' && data.targetType === 'message'
+      ? await tx.get(db().collection('conversations').doc(data.conversationId)) : null;
     // Read before any write: Duty Moderation needs the pre-hide status to restore the duty.
     const dutySnap = action === 'hide_duty' ? await tx.get(db().collection('duties').doc(data.targetId)) : null;
 
@@ -215,8 +238,16 @@ export const submitModerationAction = domainCall('submitModerationAction', async
         hiddenReason: reasonCode,
         updatedAt: nowTimestamp(),
       });
-    } else if (action === 'suspend_user' && data.targetType === 'user') {
-      tx.set(db().collection('users').doc(data.targetId), {
+    } else if (action === 'remove_content' && contentRef) {
+      tx.update(contentRef, data.targetType === 'review'
+        ? { comment: '', commentRemoved: true, removedBy: adminUid, removedAt: nowTimestamp() }
+        : { text: REMOVED_TEXT, removedByModeration: true, removedBy: adminUid, removedAt: nowTimestamp() });
+      const preview = thread?.data()?.lastMessage;
+      if (preview && preview.at?.isEqual?.(content!.data()?.createdAt)) {
+        tx.update(thread!.ref, { 'lastMessage.text': REMOVED_TEXT });
+      }
+    } else if (action === 'suspend_user' && suspendUid) {
+      tx.set(db().collection('users').doc(suspendUid), {
         status: 'suspended',
         suspendedAt: nowTimestamp(),
         suspendedBy: adminUid,
@@ -239,10 +270,11 @@ export const submitModerationAction = domainCall('submitModerationAction', async
     return data;
   });
 
-  if (action === 'suspend_user' && report.targetType === 'user') {
-    await getAuth().revokeRefreshTokens(report.targetId).catch(error => {
+  const suspended = action === 'suspend_user' ? suspendTargetOf(report) : null;
+  if (suspended) {
+    await getAuth().revokeRefreshTokens(suspended).catch(error => {
       // The account is already blocked at every callable; record that sessions were not revoked.
-      console.error('Refresh token revocation failed after suspension', { targetId: report.targetId, error });
+      console.error('Refresh token revocation failed after suspension', { targetId: suspended, error });
     });
   }
 

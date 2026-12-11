@@ -15,6 +15,19 @@ const ACTIONS = {
     ['suspend_user', 'Suspend account', 'Blocks every platform action and signs the person out of all devices. Reinstate from Doctors.'],
     ['dismiss', 'Dismiss report', 'Closes the report with no change to the account.'],
   ],
+  // Duty-chat messages and review comments. Remove the content, and suspend the author for abuse.
+  message: [
+    ['remove_content', 'Remove message', 'Replaces the message text for both sides. The author keeps their account.'],
+    ['suspend_user', 'Suspend author', 'Blocks every platform action for the author and signs them out. Remove the message too.'],
+    ['warn_user', 'Record warning', 'Records a warning on the audit trail. The author is not notified automatically.'],
+    ['dismiss', 'Dismiss report', 'Closes the report with no change.'],
+  ],
+  review: [
+    ['remove_content', 'Remove comment', 'Deletes the review comment. The star rating stays.'],
+    ['suspend_user', 'Suspend author', 'Blocks every platform action for the author and signs them out.'],
+    ['warn_user', 'Record warning', 'Records a warning on the audit trail. The author is not notified automatically.'],
+    ['dismiss', 'Dismiss report', 'Closes the report with no change.'],
+  ],
   // Misconduct reports about a hospital or solo practice. Suspend it from Hospitals.
   organization: [
     ['warn_user', 'Record warning', 'Records a warning on the audit trail. Suspend the organization from Hospitals if needed.'],
@@ -37,7 +50,11 @@ function resolveReport(report, onDone) {
     dl([['Target', `${humanize(report.targetType)} · ${report.targetId}`], ['Reason', report.reason],
       ['Reported by', report.reporterId], ['Reported', fmtDateTime(report.createdAt)]]),
     report.details ? h('p', { class: 'muted section-gap' }, report.details) : null,
-    h('div', { class: 'section-gap' },
+    report.contentSnapshot != null
+      ? h('div', { class: 'section-gap' }, h('p', { class: 'hint' }, `Reported ${report.targetType} by ${report.subjectUserId || 'unknown'}:`),
+        h('blockquote', { class: 'muted' }, report.contentSnapshot || '(no text)'))
+      : null,
+    ['message', 'review'].includes(report.targetType) ? null : h('div', { class: 'section-gap' },
       h('button', { class: 'btn btn-secondary btn-sm', type: 'button',
         onclick: () => (report.targetType === 'duty' ? openDuty(report.targetId)
           : report.targetType === 'organization' ? openOrganization(report.targetId) : openDoctor(report.targetId)) },
@@ -45,7 +62,8 @@ function resolveReport(report, onDone) {
     h('div', { class: 'field section-gap' }, h('label', {}, 'Action'), select, hint));
 
   return actionDialog({
-    title: report.kind === 'misconduct' ? 'Misconduct report' : report.targetType === 'duty' ? 'Reported duty' : 'Reported user',
+    title: report.kind === 'misconduct' ? 'Misconduct report'
+      : ({ duty: 'Reported duty', message: 'Reported chat message', review: 'Reported review' })[report.targetType] || 'Reported user',
     extra, confirmLabel: 'Apply action', reasonPlaceholder: 'e.g. SPAM_LISTING',
     onConfirm: v => invoke('submitModerationAction', { reportId: report.reportId, action: select.value, ...v }),
   }).then(result => { if (result) { toast('Action applied and recorded.'); onDone(); } });
@@ -55,7 +73,7 @@ export async function renderReports(root, ctx) {
   const { moderationQueue } = await invoke('getAdminQueues');
   const done = () => { ctx.refreshCounts(); ctx.rerender(); };
   add(root, 
-    pageHead('Reports', 'Duties and people reported by the community. Each person can hold one open report per target.',
+    pageHead('Reports', 'Duties, people, chat messages and reviews reported by the community. Each person can hold one open report per target.',
       h('button', { class: 'btn btn-secondary', type: 'button', onclick: () => ctx.rerender() }, icon('refresh'), 'Refresh')),
     card(null, null, table([
       { label: 'Target', render: r => cellMain(r.targetId, humanize(r.targetType)) },

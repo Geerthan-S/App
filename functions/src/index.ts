@@ -96,7 +96,7 @@ export { saveSearch, listSavedSearches, updateSavedSearch, alertSavedSearches } 
 export { scheduledFirestoreExport } from './ops/backupFunctions';
 
 // Doctor–hospital chat and the client-review demo workspace
-export { startConversation, sendChatMessage, markConversationRead, syncChatWindow } from './chat/chatFunctions';
+export { startConversation, sendChatMessage, setConversationBlock, markConversationRead, syncChatWindow } from './chat/chatFunctions';
 export {
   seedDemoWorkspace, refreshDemoWorkspace, ensureDemoContent, getDemoWorkspaceStatus, clearDemoWorkspace,
 } from './demo/demoFunctions';

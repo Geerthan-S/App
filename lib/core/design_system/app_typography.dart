@@ -6,11 +6,14 @@
  */
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppTypography {
+  /// Bundled in assets/google_fonts and declared in pubspec.yaml (no runtime download).
+  static const fontFamily = 'PlusJakartaSans';
+
   /// Large page headlines (Home headline, Duty Details pay).
-  static TextStyle display(Color color) => GoogleFonts.plusJakartaSans(
+  static TextStyle display(Color color) => TextStyle(
+    fontFamily: fontFamily,
     fontSize: 30,
     fontWeight: FontWeight.w700,
     letterSpacing: -1.0,
@@ -20,7 +23,8 @@ class AppTypography {
 
   /// Money and other figures: tabular digits so columns of amounts align.
   static TextStyle amount(Color color, {double fontSize = 17}) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: fontFamily,
         fontSize: fontSize,
         fontWeight: FontWeight.w700,
         letterSpacing: fontSize >= 30 ? -1.6 : -0.3,
@@ -30,7 +34,8 @@ class AppTypography {
       );
 
   /// Page titles.
-  static TextStyle headingLarge(Color color) => GoogleFonts.plusJakartaSans(
+  static TextStyle headingLarge(Color color) => TextStyle(
+    fontFamily: fontFamily,
     fontSize: 22,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.4,
@@ -39,7 +44,8 @@ class AppTypography {
   );
 
   /// Section headings and app bar titles.
-  static TextStyle headingMedium(Color color) => GoogleFonts.plusJakartaSans(
+  static TextStyle headingMedium(Color color) => TextStyle(
+    fontFamily: fontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.2,
@@ -48,7 +54,8 @@ class AppTypography {
   );
 
   /// Card titles.
-  static TextStyle headingSmall(Color color) => GoogleFonts.plusJakartaSans(
+  static TextStyle headingSmall(Color color) => TextStyle(
+    fontFamily: fontFamily,
     fontSize: 15,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.1,
@@ -56,14 +63,16 @@ class AppTypography {
     color: color,
   );
 
-  static TextStyle bodyLarge(Color color) => GoogleFonts.plusJakartaSans(
+  static TextStyle bodyLarge(Color color) => TextStyle(
+    fontFamily: fontFamily,
     fontSize: 15,
     fontWeight: FontWeight.w500,
     height: 1.45,
     color: color,
   );
 
-  static TextStyle bodyMedium(Color color) => GoogleFonts.plusJakartaSans(
+  static TextStyle bodyMedium(Color color) => TextStyle(
+    fontFamily: fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.w400,
     height: 1.45,
@@ -71,14 +80,16 @@ class AppTypography {
   );
 
   /// Metadata and captions.
-  static TextStyle bodySmall(Color color) => GoogleFonts.plusJakartaSans(
+  static TextStyle bodySmall(Color color) => TextStyle(
+    fontFamily: fontFamily,
     fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.4,
     color: color,
   );
 
-  static TextStyle labelBold(Color color) => GoogleFonts.plusJakartaSans(
+  static TextStyle labelBold(Color color) => TextStyle(
+    fontFamily: fontFamily,
     fontSize: 13,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
@@ -86,7 +97,8 @@ class AppTypography {
   );
 
   /// Small uppercase-free overline used above grouped fields.
-  static TextStyle overline(Color color) => GoogleFonts.plusJakartaSans(
+  static TextStyle overline(Color color) => TextStyle(
+    fontFamily: fontFamily,
     fontSize: 11,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.6,

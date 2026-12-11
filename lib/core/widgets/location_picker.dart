@@ -46,6 +46,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   bool _locating = false;
 
   Future<void> _useMyLocation() async {
+    if (!await DeviceLocation.explainFirst(context, 'Your current position is used only to move the map pin. Nothing is saved until you confirm the pin.')) return;
+    if (!mounted) return;
     setState(() => _locating = true);
     final pos = await DeviceLocation.current();
     if (!mounted) return;

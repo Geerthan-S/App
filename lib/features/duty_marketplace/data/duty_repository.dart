@@ -79,7 +79,7 @@ class DutyRepository {
           if (notes != null && notes.isNotEmpty) 'notes': notes,
         });
     final dutyId =
-        (createResult.data as Map<String, dynamic>)['dutyId'] as String;
+        createResult.data['dutyId'] as String;
     await _functions.httpsCallable('publishDuty').call<Map<String, dynamic>>({
       'dutyId': dutyId,
     });

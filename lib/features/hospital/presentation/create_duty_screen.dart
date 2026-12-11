@@ -145,7 +145,7 @@ class _CreateDutyScreenState extends ConsumerState<CreateDutyScreen> {
   void _previewDuty() {
     if (!_validateForm()) return;
     final colors = context.appColors;
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       useRootNavigator: true,
       context: context,
       isScrollControlled: true,

@@ -65,7 +65,7 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
       _experienceYears = (profile['yearsOfExperience'] as num?)?.toInt() ?? 0;
       final cities = profile['preferredCities'];
       _preferredHubs = cities is List
-          ? (cities as List).join(', ')
+          ? cities.join(', ')
           : (cities as String? ?? '');
       _bio = profile['bio'] as String? ?? '';
       _isVerified = profile['isVerified'] == true;

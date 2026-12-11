@@ -1,5 +1,5 @@
 /**
- * Community reports of a duty or a user.
+ * Community reports of a duty, a user, a duty-chat message or a review.
  *
  * Reports used to be written straight to Firestore, which no rule can rate
  * limit. They now go through this callable: the target must exist, a person
@@ -15,17 +15,28 @@ import { requireAuth, isActiveOrgMemberInTx } from '../security/guards';
 import { DocIdSchema } from '../shared/schemas';
 import { DomainError } from '../shared/errors';
 import { stageAudit } from '../audit/auditLogger';
+import { conversationRef, sideOfInTx } from '../chat/chatFunctions';
 
 const ReportSchema = z.object({
-  targetType: z.enum(['duty', 'user']),
+  targetType: z.enum(['duty', 'user', 'message', 'review']),
   targetId: DocIdSchema,
+  /** The duty-chat thread a reported message belongs to (message reports only). */
+  conversationId: z.string().min(3).max(300).optional(),
   reason: z.string().trim().min(2).max(200),
   details: z.string().trim().max(2000).optional(),
   correlationId: z.string().optional(),
 }).strict();
 
-const targetRef = (targetType: 'duty' | 'user', targetId: string) =>
-  db().collection(targetType === 'duty' ? 'duties' : 'users').doc(targetId);
+type ReportTarget = z.infer<typeof ReportSchema>['targetType'];
+
+const targetRef = (targetType: ReportTarget, targetId: string, conversationId?: string) => {
+  switch (targetType) {
+    case 'duty': return db().collection('duties').doc(targetId);
+    case 'user': return db().collection('users').doc(targetId);
+    case 'review': return db().collection('feedback').doc(targetId);
+    case 'message': return conversationRef(conversationId!).collection('messages').doc(targetId);
+  }
+};
 
 export const submitModerationReport = domainCall('submitModerationReport', async (request: CallableRequest) => {
   const uid = requireAuth(request);
@@ -34,9 +45,12 @@ export const submitModerationReport = domainCall('submitModerationReport', async
   if (!parsed.success) {
     throw new DomainError('VALIDATION_FAILED', 'Invalid report', correlationId, parsed.error.flatten().fieldErrors);
   }
-  const { targetType, targetId, reason, details } = parsed.data;
+  const { targetType, targetId, conversationId, reason, details } = parsed.data;
   if (targetType === 'user' && targetId === uid) {
     throw new DomainError('VALIDATION_FAILED', 'You cannot report yourself', correlationId);
+  }
+  if (targetType === 'message' && !conversationId) {
+    throw new DomainError('VALIDATION_FAILED', 'conversationId is required to report a message', correlationId);
   }
 
   // One open report per reporter and target: repeat taps return the same report.
@@ -44,9 +58,30 @@ export const submitModerationReport = domainCall('submitModerationReport', async
   const lockRef = db().collection('moderationReportLocks').doc(`${uid}_${targetType}_${targetId}`);
   const reportRef = db().collection('moderationReports').doc();
   return db().runTransaction(async tx => {
-    const [lock, target] = await Promise.all([tx.get(lockRef), tx.get(targetRef(targetType, targetId))]);
+    const [lock, target] = await Promise.all([tx.get(lockRef), tx.get(targetRef(targetType, targetId, conversationId))]);
     if (!target.exists) {
       throw new DomainError('RESOURCE_NOT_FOUND', 'The reported item no longer exists', correlationId);
+    }
+    // Content reports keep a copy of what was reported and who wrote it, so staff can act
+    // even if it changes later. Only the two sides of a chat can see, and so report, its messages.
+    let subjectUserId: string | null = null;
+    let contentSnapshot: string | null = null;
+    if (targetType === 'message') {
+      const conversation = (await tx.get(conversationRef(conversationId!))).data();
+      if (!conversation || !(await sideOfInTx(tx, uid, conversation))) {
+        throw new DomainError('PERMISSION_DENIED', 'You are not part of this conversation', correlationId);
+      }
+      if (target.data()?.senderId === uid) {
+        throw new DomainError('VALIDATION_FAILED', 'You cannot report your own message', correlationId);
+      }
+      subjectUserId = target.data()?.senderId ?? null;
+      contentSnapshot = String(target.data()?.text ?? '').slice(0, 2000);
+    } else if (targetType === 'review') {
+      if (target.data()?.authorId === uid) {
+        throw new DomainError('VALIDATION_FAILED', 'You cannot report your own review', correlationId);
+      }
+      subjectUserId = target.data()?.authorId ?? null;
+      contentSnapshot = String(target.data()?.comment ?? '').slice(0, 2000);
     }
     const openReportId: string | undefined = lock.data()?.openReportId;
     if (openReportId) {
@@ -61,6 +96,9 @@ export const submitModerationReport = domainCall('submitModerationReport', async
       reporterId: uid,
       targetType,
       targetId,
+      conversationId: conversationId ?? null,
+      subjectUserId,
+      contentSnapshot,
       reason,
       details: details || null,
       status: 'open',

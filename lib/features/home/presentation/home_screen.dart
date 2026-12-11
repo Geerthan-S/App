@@ -90,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 const Spacer(),
                                 const ChatButton(),
                                 const SizedBox(width: 8),
-                                const _NotificationBell(),
+                                const NotificationBell(),
                               ],
                             ),
                             const SizedBox(height: 20),
@@ -494,8 +494,8 @@ class _SearchShortcut extends StatelessWidget {
   }
 }
 
-class _NotificationBell extends StatelessWidget {
-  const _NotificationBell();
+class NotificationBell extends StatelessWidget {
+  const NotificationBell({super.key});
 
   @override
   Widget build(BuildContext context) {

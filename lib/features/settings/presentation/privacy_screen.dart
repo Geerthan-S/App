@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../core/config/legal_links.dart';
 import '../../../core/design_system/app_buttons.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_spacing.dart';
@@ -102,6 +103,18 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                 title: 'Correct or restrict data',
                 subtitle: 'Ask our team to fix something or limit how it is used',
                 onTap: _request,
+              ),
+              ListRow(
+                icon: Icons.privacy_tip_outlined,
+                title: 'Privacy policy',
+                subtitle: 'What we collect, why, who sees it and how long we keep it',
+                onTap: () => LegalLinks.open(context, LegalLinks.privacyPolicy),
+              ),
+              ListRow(
+                icon: Icons.gavel_outlined,
+                title: 'Terms of use',
+                subtitle: 'Including our zero-tolerance rules on abuse',
+                onTap: () => LegalLinks.open(context, LegalLinks.termsOfUse),
               ),
             ]),
             const SizedBox(height: AppSpacing.lg),

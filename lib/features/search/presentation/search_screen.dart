@@ -92,6 +92,8 @@ class _SearchScreenState extends State<SearchScreen> {
   /// Distance filters and the Nearest sort need the phone's position.
   Future<void> _needLocation() async {
     if (_here != null || _locating) return;
+    if (!await DeviceLocation.explainFirst(context, 'Your position is used on this phone to show distances and sort duties by nearest. It is not sent to meDiAC.')) return;
+    if (!mounted) return;
     setState(() => _locating = true);
     final pos = await DeviceLocation.current();
     if (!mounted) return;

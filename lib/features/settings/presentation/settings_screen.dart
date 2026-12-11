@@ -61,27 +61,38 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.lg),
 
             const GroupLabel('meDiAC'),
-            RowGroup(
-              children: [
-                ListRow(
-                  icon: Icons.workspace_premium_outlined,
-                  title: 'Premium & standby',
-                  subtitle: 'Early access, last-minute duties and plans',
-                  onTap: () => context.push('/premium'),
-                ),
-                ListRow(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'Payments',
-                  subtitle: 'Booking fees and receipts',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HospitalPaymentsScreen())),
-                ),
-                ListRow(
-                  icon: Icons.forum_outlined,
-                  title: 'Community',
-                  subtitle: 'Doctor channels and meDiAC AI',
-                  onTap: () => context.push('/channels'),
-                ),
-              ],
+            // Rows for switched-off modules stay hidden: store review rejects empty or
+            // "coming soon" screens (docs/store-compliance, APPLE-2.3-FUTURE-FUNCTIONALITY).
+            FutureBuilder<Map<String, dynamic>>(
+              future: BusinessFeatures.load(),
+              builder: (context, snap) {
+                final features = snap.data ?? const <String, dynamic>{};
+                bool on(String flag) => BusinessFeatures.isOn(features, flag);
+                return RowGroup(
+                  children: [
+                    if (on('premium_enabled') || on('last_minute_enabled'))
+                      ListRow(
+                        icon: Icons.workspace_premium_outlined,
+                        title: 'Premium & standby',
+                        subtitle: 'Early access, last-minute duties and plans',
+                        onTap: () => context.push('/premium'),
+                      ),
+                    ListRow(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'Payments',
+                      subtitle: 'Booking fees and receipts',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HospitalPaymentsScreen())),
+                    ),
+                    if (on('channels_enabled') || on('ai_assistant_enabled'))
+                      ListRow(
+                        icon: Icons.forum_outlined,
+                        title: 'Community',
+                        subtitle: 'Doctor channels and meDiAC AI',
+                        onTap: () => context.push('/channels'),
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: AppSpacing.lg),
             const SoloPracticeEntry(),

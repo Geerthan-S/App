@@ -171,6 +171,7 @@ export const getDoctorPublicProfile = domainCall('getDoctorPublicProfile', async
     assured: doctor.assured === true,
     trackRecord,
     reviews: reviews.docs.map(r => ({
+      feedbackId: r.id,
       rating: Number(r.data().rating ?? 0),
       comment: String(r.data().comment ?? ''),
       lowRatingReason: r.data().lowRatingReason ?? null,

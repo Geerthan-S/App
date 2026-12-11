@@ -23,7 +23,6 @@ dependencies:
   firebase_remote_config: ^5.0.0
   firebase_crashlytics: ^4.0.1
   firebase_performance: ^0.10.0+1
-  firebase_analytics: ^11.0.0
 
   # Architecture & State Management
   flutter_riverpod: ^2.5.1
@@ -33,7 +32,6 @@ dependencies:
   connectivity_plus: ^6.0.3
 
   # UI, Icons, Typography & Utilities
-  google_fonts: ^8.0.2
   intl: ^0.19.0
   uuid: ^4.4.0
   url_launcher: ^6.3.0
@@ -62,3 +60,17 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/mediac_mark.png
+    - assets/google_fonts/OFL.txt
+
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/google_fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/google_fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/google_fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/google_fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/google_fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800

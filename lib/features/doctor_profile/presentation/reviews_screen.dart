@@ -5,6 +5,7 @@
  */
 
 import 'package:flutter/material.dart';
+import '../../../core/widgets/report_sheet.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
@@ -99,6 +100,7 @@ class ReviewsScreen extends StatelessWidget {
                               review['comment'] as String,
                               style: AppTypography.bodyMedium(colors.textSecondary),
                             ),
+                            ReportReviewButton(feedbackId: review['feedbackId']),
                           ],
                         ),
                       ),

@@ -7,6 +7,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../../core/services/device_location.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_typography.dart';
@@ -44,6 +45,14 @@ class _AttendanceScannerScreenState extends State<AttendanceScannerScreen> {
   Future<Map<String, dynamic>?> _location() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return null;
+      if (!mounted ||
+          !await DeviceLocation.explainFirst(
+            context,
+            'meDiAC records where you are when you check in or out, so the hospital can confirm you were on site. '
+            'Your location is taken only at that moment and is shared with meDiAC and this hospital.',
+          )) {
+        return null;
+      }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return null;

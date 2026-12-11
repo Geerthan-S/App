@@ -25,6 +25,9 @@ class ChatThread {
   final Map<String, int> unread;
   final bool isDemo;
 
+  /// Which sides have blocked the thread ('doctor', 'organization'). Set by the server.
+  final Map<String, bool> blockedBy;
+
   /// Set by the server: a day after the pair's last agreed shift ends.
   final DateTime? openUntil;
 
@@ -41,6 +44,7 @@ class ChatThread {
     this.unread = const {},
     this.isDemo = false,
     this.openUntil,
+    this.blockedBy = const {},
   });
 
   factory ChatThread.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -60,6 +64,7 @@ class ChatThread {
       unread: unread,
       isDemo: d['isDemo'] == true,
       openUntil: DateTime.tryParse(d['openUntil'] as String? ?? ''),
+      blockedBy: (d['blockedBy'] as Map<String, dynamic>? ?? {}).map((k, v) => MapEntry(k, v == true)),
     );
   }
 
@@ -70,6 +75,10 @@ class ChatThread {
   String counterpartName(ChatSide viewer) => viewer == ChatSide.doctor ? organizationName : doctorName;
 
   int unreadFor(ChatSide viewer) => unread[viewer.key] ?? 0;
+
+  /// While either side has blocked the thread, nobody can send.
+  bool get isBlocked => blockedBy.values.any((b) => b);
+  bool blockedByMe(ChatSide viewer) => blockedBy[viewer.key] == true;
 }
 
 class ChatMessage {
@@ -143,6 +152,9 @@ class ChatRepository {
 
   static Future<void> send(String conversationId, String text) =>
       _call('sendChatMessage', {'conversationId': conversationId, 'text': text});
+
+  static Future<void> setBlocked(String conversationId, bool blocked) =>
+      _call('setConversationBlock', {'conversationId': conversationId, 'blocked': blocked});
 
   static Future<void> markRead(String conversationId) => _call('markConversationRead', {'conversationId': conversationId});
 

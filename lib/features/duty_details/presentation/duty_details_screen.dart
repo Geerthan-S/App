@@ -13,6 +13,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/report_sheet.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
@@ -331,45 +332,11 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
     }
   }
 
+  // Files a real report with moderation (it used to only show a snackbar).
   void _reportDuty() {
-    final colors = context.appColors;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Report duty'),
-        content: Text(
-          'Report this duty if it contains misleading compensation, abusive terms, or safety violations. It will be routed to Platform Moderation.',
-          style: AppTypography.bodyMedium(colors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              'Cancel',
-              style: TextStyle(color: colors.textSecondary),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.rose,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  backgroundColor: AppColors.rose,
-                  content: Text(
-                    'Report logged. Duty flagged for administrative review.',
-                  ),
-                ),
-              );
-            },
-            child: const Text('Report'),
-          ),
-        ],
-      ),
-    );
+    final dutyId = widget.duty['dutyId'] as String?;
+    if (dutyId == null || dutyId.isEmpty) return;
+    showReportSheet(context, targetType: 'duty', targetId: dutyId, what: 'duty');
   }
 
   static String _paymentTimingLabel(Object? timing) {

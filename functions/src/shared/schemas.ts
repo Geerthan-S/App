@@ -128,7 +128,7 @@ export const OfficialSourceReviewSchema = z.object({
 
 export const ModerationActionSchema = z.object({
   reportId: z.string().min(1),
-  action: z.enum(['hide_duty', 'warn_user', 'suspend_user', 'dismiss']),
+  action: z.enum(['hide_duty', 'remove_content', 'warn_user', 'suspend_user', 'dismiss']),
   reasonCode: z.string().min(2),
   notes: z.string().max(1000).optional(),
 });

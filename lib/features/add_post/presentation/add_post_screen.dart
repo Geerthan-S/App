@@ -87,9 +87,6 @@ class _AddPostScreenState extends State<AddPostScreen> {
   Future<void> _selectOrg(String orgId) async {
     setState(() => _selectedOrgId = orgId);
     try {
-      final snap = await BackendConfig.functions
-          .httpsCallable('getMyOrganizations')
-          .call<Map<String, dynamic>>();
       // Load facilities from Firestore subcollection via org ID
       final facilSnap = await _loadFacilities(orgId);
       if (!mounted) return;

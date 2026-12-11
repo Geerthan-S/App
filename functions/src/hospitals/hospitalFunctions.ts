@@ -259,6 +259,7 @@ export const getHospitalProfile = domainCall('getHospitalProfile', async (reques
     trackRecord,
     facilities: facilities.docs.map(f => ({ name: f.data().name ?? null, address: f.data().address ?? null, city: f.data().city ?? null })),
     reviews: reviews.docs.map(r => ({
+      feedbackId: r.id,
       rating: Number(r.data().rating ?? 0),
       comment: String(r.data().comment ?? ''),
       lowRatingReason: r.data().lowRatingReason ?? null,

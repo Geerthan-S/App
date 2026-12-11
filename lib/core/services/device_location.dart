@@ -1,5 +1,6 @@
 // The phone's current position, asked for only when a feature needs it.
 
+import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 class DeviceLocation {
@@ -18,6 +19,26 @@ class DeviceLocation {
           ),
         ),
       );
+
+  /// Before the system prompt, says why location is needed (Play prominent disclosure).
+  /// True when access is already granted or the person chose Continue.
+  static Future<bool> explainFirst(BuildContext context, String why) async {
+    final permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.always || permission == LocationPermission.whileInUse) return true;
+    if (!context.mounted) return false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Use your location'),
+        content: Text(why),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continue')),
+        ],
+      ),
+    );
+    return ok == true;
+  }
 
   /// Null when location is off, refused or unavailable within the time limit.
   static Future<Position?> current({Duration timeLimit = const Duration(seconds: 15)}) async {

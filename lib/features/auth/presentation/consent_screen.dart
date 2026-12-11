@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/config/legal_links.dart';
 import '../../../core/design_system/app_colors.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
@@ -132,7 +133,18 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
+              // Store UGC rule: users agree to terms with zero tolerance for objectionable content.
+              Text(
+                'By continuing you agree to the Terms of Use, which do not allow abusive, false or objectionable '
+                'content, and to the Privacy Policy.',
+                style: AppTypography.bodySmall(colors.textSecondary),
+              ),
+              Row(children: [
+                TextButton(onPressed: () => LegalLinks.open(context, LegalLinks.termsOfUse), child: const Text('Terms of Use')),
+                TextButton(onPressed: () => LegalLinks.open(context, LegalLinks.privacyPolicy), child: const Text('Privacy Policy')),
+              ]),
+              const SizedBox(height: AppSpacing.sm),
               if (_error != null) ...[
                 Text(_error!, style: AppTypography.bodySmall(AppColors.rose)),
                 const SizedBox(height: AppSpacing.xs),

@@ -1,5 +1,5 @@
 // Instant payout for the doctor through a regulated lender. Until a lender is
-// connected it only says "Coming soon". Afterwards the poster sees the lender's
+// connected nothing is shown. Afterwards the poster sees the lender's
 // Key Fact Statement, gives each consent and follows the status; the doctor
 // sees whether the lender has paid.
 
@@ -77,9 +77,8 @@ class BookingFinancing extends StatelessWidget {
         final features = snap.data ?? const <String, dynamic>{};
         if (!BusinessFeatures.isOn(features, 'lending_enabled')) return const SizedBox.shrink();
         final lending = Map<String, dynamic>.from(features['lending'] as Map? ?? const {});
-        if (lending['configured'] != true) {
-          return side == BookingSide.poster && status == 'confirmed' ? const FinancingComingSoon() : const SizedBox.shrink();
-        }
+        // No "coming soon" placeholder: store review rejects unfinished features (APPLE-2.3).
+        if (lending['configured'] != true) return const SizedBox.shrink();
         return StreamBuilder<Map<String, dynamic>?>(
           stream: FinancingRepository.watch(assignmentId),
           builder: (context, reqSnap) => _FinancingCard(
@@ -91,28 +90,6 @@ class BookingFinancing extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class FinancingComingSoon extends StatelessWidget {
-  const FinancingComingSoon({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return AppCard(
-      margin: const EdgeInsets.only(top: AppSpacing.xs),
-      child: Row(children: [
-        Icon(Icons.bolt_outlined, color: colors.textMuted),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Instant payout for the doctor', style: AppTypography.labelBold(colors.textPrimary)),
-            Text('Coming soon', style: AppTypography.bodySmall(colors.textMuted)),
-          ]),
-        ),
-      ]),
     );
   }
 }

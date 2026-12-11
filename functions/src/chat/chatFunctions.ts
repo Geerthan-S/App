@@ -23,6 +23,7 @@ import { DomainError } from '../shared/errors';
 import { enqueueNotification } from '../notifications/outbox';
 import { CorrelationField, parseOrThrow, subjectNameOf } from '../admin/adminShared';
 import { demoReplyFor, isDemoId } from '../demo/demoData';
+import { stageAudit } from '../audit/auditLogger';
 
 export type ChatSide = 'doctor' | 'organization';
 export const MAX_MESSAGE_LENGTH = 2000;
@@ -37,7 +38,7 @@ const doctorNameOf = (doctor: DocumentData | undefined): string => {
 };
 
 /** Which side the caller is on, or null when they are not part of the thread. */
-const sideOfInTx = async (tx: Transaction, uid: string, conversation: DocumentData): Promise<ChatSide | null> => {
+export const sideOfInTx = async (tx: Transaction, uid: string, conversation: DocumentData): Promise<ChatSide | null> => {
   if (conversation.doctorId === uid) return 'doctor';
   const role = await activeOrgRoleInTx(tx, uid, conversation.organizationId);
   return role ? 'organization' : null;
@@ -191,6 +192,7 @@ export const sendChatMessage = domainCall('sendChatMessage', async (request: Cal
         !isOpen(await openUntilInTx(tx, conversation.organizationId, conversation.doctorId))) {
       throw new DomainError('PERMISSION_DENIED', CHAT_CLOSED, correlationId);
     }
+    if (isBlocked(conversation)) throw new DomainError('PERMISSION_DENIED', CHAT_BLOCKED, correlationId);
 
     const senderName = side === 'doctor' ? conversation.doctorName : conversation.organizationName;
     const sentAt = Timestamp.now();
@@ -222,6 +224,43 @@ export const sendChatMessage = domainCall('sendChatMessage', async (request: Cal
     return { success: true, messageId };
   });
 }, { requireConsent: true, rateLimit: { limit: 120, windowSeconds: 3600 } });
+
+// ── Block ─────────────────────────────────────────────────
+
+/**
+ * Either side can block the thread (store UGC rule: users must be able to block
+ * abusive users). While either side has it blocked nobody can send; only the
+ * side that blocked can unblock its own block.
+ */
+export const CHAT_BLOCKED = 'This chat is blocked';
+export const isBlocked = (conversation: DocumentData): boolean =>
+  conversation.blockedBy?.doctor === true || conversation.blockedBy?.organization === true;
+
+const BlockSchema = z.object({
+  conversationId: z.string().min(3).max(300),
+  blocked: z.boolean(),
+  ...CorrelationField,
+}).strict();
+
+export const setConversationBlock = domainCall('setConversationBlock', async (request: CallableRequest) => {
+  const uid = requireAuth(request);
+  const correlationId = sanitizeCorrelationId(request.data?.correlationId);
+  const { conversationId, blocked } = parseOrThrow(BlockSchema, request.data, correlationId, 'Invalid request');
+  const ref = conversationRef(conversationId);
+  return db().runTransaction(async tx => {
+    const conversation = (await tx.get(ref)).data();
+    if (!conversation) throw new DomainError('RESOURCE_NOT_FOUND', 'Conversation not found', correlationId);
+    const side = await sideOfInTx(tx, uid, conversation);
+    if (!side) throw new DomainError('PERMISSION_DENIED', 'You are not part of this conversation', correlationId);
+    tx.update(ref, { [`blockedBy.${side}`]: blocked, updatedAt: nowTimestamp() });
+    stageAudit(tx, {
+      actorId: uid, actorRole: side === 'doctor' ? 'doctor' : 'hospital_staff',
+      action: blocked ? 'CHAT_BLOCKED' : 'CHAT_UNBLOCKED', targetType: 'conversations', targetId: conversationId,
+      reasonCode: 'USER_SAFETY', correlationId, result: 'SUCCESS',
+    });
+    return { success: true, conversationId, blocked };
+  });
+}, { rateLimit: { limit: 60, windowSeconds: 3600 } });
 
 // ── Read receipts ─────────────────────────────────────────
 

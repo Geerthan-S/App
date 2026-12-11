@@ -27,8 +27,14 @@
     <application
         android:label="meDiAC"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
-        
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false">
+        <!-- Store compliance ANDROID-INSECURE-BACKUP: no tokens or caches in cloud or ADB backups. -->
+
+        <!-- geolocator's background service is only for SOS (sos_enabled off, permission stripped
+             above). Delete this line together with the FOREGROUND_SERVICE ones when SOS returns. -->
+        <service android:name="com.baseflow.geolocator.GeolocatorLocationService" tools:node="remove"/>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
