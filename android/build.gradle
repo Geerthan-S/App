@@ -9,6 +9,18 @@ rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
+// Some plugins (file_picker 8.x) still compile against android-34, but
+// androidx dependencies now need 35+. Raise every plugin library to the app's
+// compileSdk before AGP locks its settings. Only affects how plugins compile.
+subprojects { sub ->
+    sub.plugins.withId('com.android.library') {
+        sub.extensions.getByName('androidComponents').finalizeDsl { ext ->
+            if (ext.compileSdk == null || ext.compileSdk < 36) {
+                ext.compileSdk = 36
+            }
+        }
+    }
+}
 subprojects {
     project.evaluationDependsOn(':app')
 }
