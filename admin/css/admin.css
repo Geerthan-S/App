@@ -644,5 +644,13 @@ body { background: linear-gradient(180deg, var(--bg) 0%, #F7F9FD 60%) fixed; }
 .kpi-icon.hot { background: linear-gradient(135deg, var(--btn-1), var(--btn-2)); color: #FFFFFF; }
 .sev-critical { background: var(--btn-2); box-shadow: 0 0 0 3px var(--navy-1); }
 .auth-card { border: 0; box-shadow: 0 24px 60px rgba(10, 26, 56, .12); }
-.auth-screen { background: linear-gradient(160deg, var(--navy-1) 0%, var(--navy-2) 45%, var(--bg) 45.1%); }
+/* Navy band across the top of sign-in with a curved bottom edge, like the app's top band. */
+.auth-screen {
+  background:
+    radial-gradient(140% 60% at 50% 0%, var(--navy-2) 0%, var(--navy-1) 55%, transparent 55.4%) no-repeat,
+    var(--bg);
+}
+/* The default blue focus ring is hard to see on navy. */
+.sidebar :focus-visible { outline-color: #9CC0FF; }
+.sidebar { scrollbar-color: rgba(255, 255, 255, .2) transparent; }
 :root[data-theme="dark"] .auth-screen { background: var(--bg); }
