@@ -120,6 +120,29 @@ describeWithEmulator('production workflows (Firestore emulator)', () => {
       expect(result).toMatchObject({ isVerified: true, profileRevision: 1 });
     });
 
+    test('the permanent-job answer is stored privately and never resets verification', async () => {
+      await call(submitDoctorProfile, DOCTOR, { ...profile, permanentJob: { open: true, location: ' Chennai, OMR ' } });
+      await db().doc(`doctors/${DOCTOR}`).update({ isVerified: true });
+      const doctor = (await db().doc(`doctors/${DOCTOR}`).get()).data()!;
+      expect(doctor.permanentJob).toBeUndefined();
+      expect(doctor.openToPermanentJob).toBeUndefined();
+      expect((await db().doc(`doctorPrivate/${DOCTOR}`).get()).data()).toMatchObject({
+        openToPermanentJob: true, permanentJobLocation: 'Chennai, OMR' });
+
+      // A later profile edit without the answer leaves it alone; changing it keeps verification.
+      await call(submitDoctorProfile, DOCTOR, { ...profile, bio: 'Edited' });
+      expect((await db().doc(`doctorPrivate/${DOCTOR}`).get()).data()?.openToPermanentJob).toBe(true);
+      const result = await call<{ isVerified: boolean }>(submitDoctorProfile, DOCTOR, { ...profile, permanentJob: { open: false } });
+      expect(result.isVerified).toBe(true);
+      expect((await db().doc(`doctorPrivate/${DOCTOR}`).get()).data()).toMatchObject({
+        openToPermanentJob: false, permanentJobLocation: null });
+    });
+
+    test('saying yes to a permanent job needs a city or area', async () => {
+      await expectDomainError(call(submitDoctorProfile, DOCTOR, { ...profile, permanentJob: { open: true } }), 'VALIDATION_FAILED');
+      await expectDomainError(call(submitDoctorProfile, DOCTOR, { ...profile, permanentJob: { open: true, location: ' ' } }), 'VALIDATION_FAILED');
+    });
+
     test('registration numbers are unique across doctors', async () => {
       await call(submitDoctorProfile, DOCTOR, profile);
       await expectDomainError(call(submitDoctorProfile, OTHER_DOCTOR, profile), 'APPLICATION_ALREADY_EXISTS', 'already-exists');

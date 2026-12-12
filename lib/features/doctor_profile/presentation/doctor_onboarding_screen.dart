@@ -33,11 +33,13 @@ class _DoctorOnboardingScreenState
     extends ConsumerState<DoctorOnboardingScreen> {
   final _nameController = TextEditingController();
   final _regNoController = TextEditingController();
-  final _qualificationController = TextEditingController();
   final _experienceController = TextEditingController();
+  final _permanentLocationController = TextEditingController();
   String _selectedCouncil = AppConstants.medicalCouncils.first;
-  String _selectedSpecialty = AppConstants.specialties.first;
+  String _selectedDegree = AppConstants.degrees.first;
+  String _selectedSpecialty = AppConstants.specialtiesFor(AppConstants.degrees.first).first;
   String _selectedCity = AppConstants.majorCities.first;
+  bool _openToPermanentJob = false;
   bool _isLoading = false;
   XFile? _photo;
   Uint8List? _photoBytes;
@@ -46,8 +48,8 @@ class _DoctorOnboardingScreenState
   void dispose() {
     _nameController.dispose();
     _regNoController.dispose();
-    _qualificationController.dispose();
     _experienceController.dispose();
+    _permanentLocationController.dispose();
     super.dispose();
   }
 
@@ -64,11 +66,11 @@ class _DoctorOnboardingScreenState
       return 'Enter your full name as registered.';
     if (_regNoController.text.trim().length < 2)
       return 'Enter your council registration number.';
-    if (_qualificationController.text.trim().length < 2)
-      return 'Enter your primary qualifications.';
     final years = int.tryParse(_experienceController.text.trim());
     if (years == null || years < 0 || years > 70)
       return 'Enter years of experience as a whole number (0–70).';
+    if (_openToPermanentJob && _permanentLocationController.text.trim().length < 2)
+      return ref.read(localizationProvider).translate('permanentJobLocationNeeded');
     return null;
   }
 
@@ -84,10 +86,12 @@ class _DoctorOnboardingScreenState
         fullName: _nameController.text.trim(),
         council: _selectedCouncil,
         registrationNo: _regNoController.text.trim(),
-        qualification: _qualificationController.text.trim(),
+        qualification: _selectedDegree,
         primarySpecialty: _selectedSpecialty,
         preferredCities: [_selectedCity],
         yearsOfExperience: int.parse(_experienceController.text.trim()),
+        openToPermanentJob: _openToPermanentJob,
+        permanentJobLocation: _permanentLocationController.text,
       );
       // The photo is optional and not a credential; a failed upload never
       // blocks registration (it can be added later from the profile).
@@ -222,6 +226,7 @@ class _DoctorOnboardingScreenState
               ),
               const SizedBox(height: AppSpacing.xs),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 value: _selectedCouncil,
                 dropdownColor: colors.surface,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
@@ -239,24 +244,44 @@ class _DoctorOnboardingScreenState
                 controller: _regNoController,
               ),
               const SizedBox(height: AppSpacing.md),
-              AppTextField(
-                label: loc.translate('qualifications'),
-                hintText: 'e.g. MBBS, MD',
-                controller: _qualificationController,
-              ),
-              const SizedBox(height: AppSpacing.md),
               Text(
-                loc.translate('primarySpecialty'),
+                loc.translate('highestDegree'),
                 style: AppTypography.labelBold(colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.xs),
               DropdownButtonFormField<String>(
+                isExpanded: true,
+                key: const Key('degree'),
+                value: _selectedDegree,
+                dropdownColor: colors.surface,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                style: AppTypography.bodyLarge(colors.textPrimary),
+                decoration: const InputDecoration(),
+                items: AppConstants.degrees
+                    .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                    .toList(),
+                onChanged: (val) => setState(() {
+                  _selectedDegree = val!;
+                  final allowed = AppConstants.specialtiesFor(val);
+                  if (!allowed.contains(_selectedSpecialty)) _selectedSpecialty = allowed.first;
+                }),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                loc.translate('specialtyForDegree'),
+                style: AppTypography.labelBold(colors.textSecondary),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                // Rebuilt per degree so the list and choice always match it.
+                key: ValueKey('specialty-$_selectedDegree'),
                 value: _selectedSpecialty,
                 dropdownColor: colors.surface,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 style: AppTypography.bodyLarge(colors.textPrimary),
                 decoration: const InputDecoration(),
-                items: AppConstants.specialties
+                items: AppConstants.specialtiesFor(_selectedDegree)
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                     .toList(),
                 onChanged: (val) => setState(() => _selectedSpecialty = val!),
@@ -270,11 +295,12 @@ class _DoctorOnboardingScreenState
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Preferred work city',
+                loc.translate('preferredCity'),
                 style: AppTypography.labelBold(colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.xs),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 value: _selectedCity,
                 dropdownColor: colors.surface,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
@@ -288,6 +314,32 @@ class _DoctorOnboardingScreenState
                     .toList(),
                 onChanged: (val) => setState(() => _selectedCity = val!),
               ),
+              const SizedBox(height: AppSpacing.lg),
+              CheckboxListTile(
+                key: const Key('permanent-job'),
+                value: _openToPermanentJob,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: colors.accent,
+                title: Text(
+                  loc.translate('permanentJobTick'),
+                  style: AppTypography.bodyLarge(colors.textPrimary),
+                ),
+                subtitle: Text(
+                  loc.translate('permanentJobHint'),
+                  style: AppTypography.bodySmall(colors.textMuted),
+                ),
+                onChanged: (v) => setState(() => _openToPermanentJob = v ?? false),
+              ),
+              if (_openToPermanentJob) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AppTextField(
+                  key: const Key('permanent-location'),
+                  label: loc.translate('permanentJobLocation'),
+                  hintText: 'e.g. Chennai, OMR',
+                  controller: _permanentLocationController,
+                ),
+              ],
               const SizedBox(height: AppSpacing.xl),
               AppButton(
                 label: loc.translate('saveContinue'),

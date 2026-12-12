@@ -42,6 +42,8 @@ export const FEATURE_FLAG_KEYS = [
   'lending_enabled',
   // Assured badge and security deposit (meeting 2026-12-05).
   'assured_enabled',
+  // Hospital and solo-practice sign-up in the app (Dec 12: doctors only for now).
+  'hospital_signup_enabled',
 ] as const;
 
 /** Flags the app asks for through getBusinessFeatures (everything outside Phase 2). */

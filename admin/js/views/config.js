@@ -238,6 +238,7 @@ const FLAG_LABELS = {
   sos_enabled: ['SOS during a shift', 'Doctors alert the hospital and staff with live location. Staff must watch the SOS page while this is on.'],
   lending_enabled: ['Instant payout (lending partner)', 'Shows "Coming soon" until a regulated lender is connected. Do not switch on without legal sign-off.'],
   assured_enabled: ['Assured badge & deposits', 'Staff record security deposits; a side holding one shows Assured. Money is held outside the app (no escrow partner yet).'],
+  hospital_signup_enabled: ['Hospital sign-up in the app', 'Shows the hospital and solo-practice choices at sign-up. Off: only doctors can join from the app.'],
   solo_posting_enabled: ['Relief duties by individual doctors', 'A verified doctor can post a relief duty for their own shift.'],
 };
 

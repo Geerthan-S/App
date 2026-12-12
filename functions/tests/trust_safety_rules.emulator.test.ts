@@ -34,6 +34,7 @@ runWithEmulator('trust and safety rules', () => {
       await db.doc('threadSettings/doc1_doc1_doc2').set({ uid: 'doc1', mutedUntil: null });
       await db.doc('sosIncidents/s1').set({ doctorId: 'doc1', organizationId: 'o1', status: 'active', trackToken: 'secret' });
       await db.doc('doctorAlertPrefs/doc1').set({ radiusKm: 10 });
+      await db.doc('doctorPrivate/doc1').set({ openToPermanentJob: true, permanentJobLocation: 'Chennai' });
       await db.doc('delayedAlerts/d1_doc1').set({ uid: 'doc1' });
       await db.doc('cancellationRequests/c1').set({ doctorId: 'doc1', organizationId: 'o1', status: 'open' });
       await db.doc('lastMinuteAlerts/d1').set({ doctorIds: ['doc1'] });
@@ -68,6 +69,11 @@ runWithEmulator('trust and safety rules', () => {
     await assertFails(as('admin1', { isSupportAdmin: true }).doc('doctorAlertPrefs/doc1').get());
     await assertFails(as('doc1').doc('doctorAlertPrefs/doc1').set({ radiusKm: 50 }));
     await assertFails(as('doc1').doc('delayedAlerts/d1_doc1').get());
+  });
+
+  test('the permanent-job answer is server-only: no app user, hospital or the doctor reads or writes it', async () => {
+    for (const uid of ['doc1', 'doc2', 'staff1']) await assertFails(as(uid).doc('doctorPrivate/doc1').get());
+    await assertFails(as('doc1').doc('doctorPrivate/doc1').set({ openToPermanentJob: false }));
   });
 
   test('SOS incidents are hidden from other doctors and from hospital staff', async () => {

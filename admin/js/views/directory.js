@@ -54,6 +54,7 @@ export function renderDoctors(root, ctx) {
     filters: [
       { value: 'all', label: 'All' }, { value: 'verified', label: 'Verified' },
       { value: 'unverified', label: 'Not verified' }, { value: 'suspended', label: 'Suspended' },
+      { value: 'permanent_job', label: 'Open to permanent job' },
     ],
     fetchPage: async (filter, cursor) => {
       const r = await invoke('listDoctors', { filter, ...(cursor ? { cursor } : {}) });
@@ -66,6 +67,7 @@ export function renderDoctors(root, ctx) {
       { label: 'Verification', render: d => badge(d.isVerified ? 'verified' : d.verificationStatus === 'unverified' ? null : d.verificationStatus,
         d.isVerified ? 'Verified' : humanize(d.verificationStatus)) },
       { label: 'Account', render: d => badge(d.accountStatus) },
+      { label: 'Permanent job', render: d => (d.openToPermanentJob ? cellMain('Open', d.permanentJobLocation || '') : h('span', { class: 'faint' }, '—')) },
       { label: 'Joined', render: d => fmtDate(d.createdAt) },
     ],
     onRow: d => openDoctor(d.doctorId, { onChange: () => ctx.rerender() }),
@@ -136,6 +138,9 @@ export async function openDoctor(doctorId, { onChange = () => {} } = {}) {
       ['Specialties', (d.specialties || []).join(', ')], ['Preferred cities', (d.preferredCities || []).join(', ')],
       ['Verified', d.verifiedAt ? fmtDate(d.verifiedAt) : null], ['Profile revision', `r${d.profileRevision}`],
       ['Last renewal reminder', d.renewalReminderAt ? fmtDateTime(d.renewalReminderAt) : null]]),
+    h('h4', {}, 'Permanent job (private, not on their profile)'),
+    dl([['Open to a permanent job', d.openToPermanentJob ? 'Yes' : 'No'],
+      d.openToPermanentJob ? ['Can work in', d.permanentJobLocation] : null]),
     d.bio ? h('p', { class: 'muted section-gap' }, d.bio) : null,
     h('h4', {}, 'Account'),
     dl([['Sign-in methods', (a.auth?.providers || []).join(', ') || null], ['Created', fmtDate(a.auth?.createdAt)],

@@ -42,7 +42,7 @@ const page = async (collection: string, query: Query, cursor: string | undefined
 
 const accountStatusOf = (user: DocumentData | undefined): string => user?.status ?? 'active';
 
-const doctorRow = (doc: DocumentSnapshot, user?: DocumentData) => {
+const doctorRow = (doc: DocumentSnapshot, user?: DocumentData, privateData?: DocumentData) => {
   const d = doc.data() ?? {};
   return {
     doctorId: doc.id,
@@ -57,6 +57,8 @@ const doctorRow = (doc: DocumentSnapshot, user?: DocumentData) => {
     verifiedAt: toIso(d.verifiedAt),
     accountStatus: accountStatusOf(user),
     createdAt: toIso(d.createdAt),
+    openToPermanentJob: privateData?.openToPermanentJob === true,
+    permanentJobLocation: privateData?.openToPermanentJob === true ? privateData.permanentJobLocation ?? null : null,
   };
 };
 
@@ -97,16 +99,20 @@ const dutyRow = (doc: DocumentSnapshot) => {
   };
 };
 
-/** Attaches each doctor's account status from `users`. */
+const getAllOf = async (collection: string, ids: string[]) =>
+  ids.length ? db().getAll(...ids.map(id => db().collection(collection).doc(id))) : [];
+
+/** Attaches each doctor's account status (`users`) and private hiring preference (`doctorPrivate`). */
 const withAccounts = async (docs: DocumentSnapshot[]) => {
-  const users = docs.length ? await db().getAll(...docs.map(d => db().collection('users').doc(d.id))) : [];
-  return docs.map((doc, i) => doctorRow(doc, users[i]?.data()));
+  const ids = docs.map(d => d.id);
+  const [users, privates] = await Promise.all([getAllOf('users', ids), getAllOf('doctorPrivate', ids)]);
+  return docs.map((doc, i) => doctorRow(doc, users[i]?.data(), privates[i]?.data()));
 };
 
 // ── Doctors ───────────────────────────────────────────────
 
 const ListDoctorsSchema = z.object({
-  filter: z.enum(['all', 'verified', 'unverified', 'suspended']).default('all'),
+  filter: z.enum(['all', 'verified', 'unverified', 'suspended', 'permanent_job']).default('all'),
   ...PageSchema,
 }).strict();
 
@@ -124,6 +130,14 @@ export const listDoctors = domainCall('listDoctors', async (request: CallableReq
       doctors: doctors.filter(d => d.exists).map(d => doctorRow(d, docs.find(u => u.id === d.id)?.data())),
       nextCursor,
     };
+  }
+
+  if (filter === 'permanent_job') {
+    // Doctors who said at sign-up they are open to a permanent job.
+    const open = db().collection('doctorPrivate').where('openToPermanentJob', '==', true);
+    const { docs, nextCursor } = await page('doctorPrivate', open, cursor, limit, correlationId);
+    const doctors = (await getAllOf('doctors', docs.map(d => d.id))).filter(d => d.exists);
+    return { doctors: await withAccounts(doctors), nextCursor };
   }
 
   let query: Query = db().collection('doctors');
@@ -179,9 +193,10 @@ export const getDoctorProfile = domainCall('getDoctorProfile', async (request: C
   const { doctorId } = parseOrThrow(z.object({ doctorId: DocIdSchema, ...CorrelationField }).strict(),
     request.data, correlationId, 'doctorId is required');
 
-  const [doctorSnap, userSnap] = await Promise.all([
+  const [doctorSnap, userSnap, privateSnap] = await Promise.all([
     db().collection('doctors').doc(doctorId).get(),
     db().collection('users').doc(doctorId).get(),
+    db().collection('doctorPrivate').doc(doctorId).get(),
   ]);
   if (!doctorSnap.exists) throw new DomainError('RESOURCE_NOT_FOUND', 'Doctor not found', correlationId);
   const d = doctorSnap.data()!;
@@ -210,7 +225,7 @@ export const getDoctorProfile = domainCall('getDoctorProfile', async (request: C
 
   return {
     doctor: {
-      ...doctorRow(doctorSnap, user),
+      ...doctorRow(doctorSnap, user, privateSnap.data()),
       qualification: d.qualification ?? null,
       specialties: Array.isArray(d.specialties) ? d.specialties : [],
       bio: d.bio ?? '',

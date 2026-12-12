@@ -228,6 +228,21 @@ describeWithEmulator('admin portal v2', () => {
       expect(all.nextCursor).toBe('d2');
     });
 
+    test('staff can find doctors open to a permanent job, with the city they gave', async () => {
+      await db().doc('doctors/d1').set({ fullName: 'A', isVerified: true, createdAt: ts(Date.now() - 2000) });
+      await db().doc('doctors/d2').set({ fullName: 'B', isVerified: false, createdAt: ts(Date.now() - 1000) });
+      await db().doc('doctorPrivate/d1').set({ openToPermanentJob: true, permanentJobLocation: 'Coimbatore' });
+      await db().doc('doctorPrivate/d2').set({ openToPermanentJob: false, permanentJobLocation: null });
+
+      const open = await call<{ doctors: { doctorId: string; openToPermanentJob: boolean; permanentJobLocation: string | null }[] }>(
+        listDoctors, 'v1', { filter: 'permanent_job' }, verifierToken());
+      expect(open.doctors).toMatchObject([{ doctorId: 'd1', openToPermanentJob: true, permanentJobLocation: 'Coimbatore' }]);
+      const all = await call<{ doctors: { doctorId: string; openToPermanentJob: boolean }[] }>(listDoctors, 'v1', {}, verifierToken());
+      expect(all.doctors.find(d => d.doctorId === 'd2')?.openToPermanentJob).toBe(false);
+      const one = await call<{ doctor: { permanentJobLocation: string | null } }>(getDoctorProfile, 'v1', { doctorId: 'd1' }, verifierToken());
+      expect(one.doctor.permanentJobLocation).toBe('Coimbatore');
+    });
+
     test('viewing a doctor profile is audited; contact details are for support staff only', async () => {
       const user = await getAuth().createUser({ email: 'doc@example.com', phoneNumber: '+919800000001' });
       await db().doc(`doctors/${user.uid}`).set({ fullName: 'Dr. Contact', isVerified: false });

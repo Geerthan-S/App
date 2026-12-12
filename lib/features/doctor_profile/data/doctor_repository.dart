@@ -36,6 +36,8 @@ class DoctorRepository {
     required List<String> preferredCities,
     required int yearsOfExperience,
     String? bio,
+    bool? openToPermanentJob,
+    String? permanentJobLocation,
   }) async {
     await _functions
         .httpsCallable('submitDoctorProfile')
@@ -49,6 +51,12 @@ class DoctorRepository {
           'yearsOfExperience': yearsOfExperience,
           'preferredCities': preferredCities,
           if (bio != null && bio.isNotEmpty) 'bio': bio,
+          // Private: stored apart from the profile and shown only to meDiAC staff.
+          if (openToPermanentJob != null)
+            'permanentJob': {
+              'open': openToPermanentJob,
+              if (openToPermanentJob) 'location': permanentJobLocation?.trim() ?? '',
+            },
         });
   }
 

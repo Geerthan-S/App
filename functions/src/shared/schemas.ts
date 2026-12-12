@@ -21,6 +21,17 @@ export const SubmitDoctorProfileSchema = z.object({
   yearsOfExperience: z.number().int().min(0).max(70),
   preferredCities: z.array(z.string()).min(1),
   bio: z.string().max(1000).optional(),
+  /**
+   * Sign-up's "open to a permanent job" answer. Private: kept in
+   * doctorPrivate/{uid}, shown only to staff, never on the profile.
+   * Left out, the stored answer stays as it is.
+   */
+  permanentJob: z.object({
+    open: z.boolean(),
+    location: z.string().trim().max(120).optional(),
+  }).strict().refine(p => !p.open || (p.location ?? '').length >= 2, {
+    message: 'Say which city or area you can work in', path: ['location'],
+  }).optional(),
 });
 
 export const CreateOrganizationSchema = z.object({

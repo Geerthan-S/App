@@ -51,6 +51,29 @@ class AppConstants {
     'Psychiatry',
   ];
 
+  // Degrees offered at sign-up, highest first in the list a doctor sees.
+  static const List<String> degrees = ['MBBS', 'MD', 'MS', 'DNB', 'DM', 'Diploma (PG)'];
+
+  /// Specialties a doctor can pick for each degree. Edit here to change the
+  /// sign-up dropdown; every entry must be one of [specialties].
+  static const Map<String, List<String>> specialtiesByDegree = {
+    'MBBS': ['General Medicine', 'Emergency & Critical Care'],
+    'MD': [
+      'General Medicine', 'Emergency & Critical Care', 'Pediatrics', 'Anesthesiology',
+      'Dermatology', 'Pulmonology', 'Radiology', 'Psychiatry',
+    ],
+    'MS': ['General Surgery', 'Orthopedics', 'Obstetrics & Gynecology'],
+    'DNB': specialties,
+    'DM': ['Cardiology', 'Pulmonology', 'Emergency & Critical Care'],
+    'Diploma (PG)': [
+      'Anesthesiology', 'Pediatrics', 'Obstetrics & Gynecology', 'Orthopedics',
+      'Dermatology', 'Radiology', 'Psychiatry',
+    ],
+  };
+
+  /// The specialties to offer for [degree]; every specialty for an unknown one.
+  static List<String> specialtiesFor(String degree) => specialtiesByDegree[degree] ?? specialties;
+
   // Primary Metro & Tier-1/2 Hubs
   static const List<String> majorCities = [
     'Chennai',

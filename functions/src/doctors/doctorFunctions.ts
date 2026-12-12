@@ -56,6 +56,7 @@ export const submitDoctorProfile = domainCall('submitDoctorProfile', async (requ
     yearsOfExperience,
     preferredCities,
     bio,
+    permanentJob,
   } = parsed.data;
 
   const registrationNoNorm = normalizeRegistrationNo(council, registrationNo);
@@ -150,6 +151,17 @@ export const submitDoctorProfile = domainCall('submitDoctorProfile', async (requ
       tx.delete(oldReservationRef!);
     }
     tx.set(reservationRef, { registrationNoNorm, doctorId: uid, reservedAt: nowTimestamp() });
+
+    // Private hiring preference: staff-only (the rules deny every client read),
+    // outside the credential fingerprint so it never resets verification.
+    if (permanentJob) {
+      tx.set(db().collection('doctorPrivate').doc(uid), {
+        doctorId: uid,
+        openToPermanentJob: permanentJob.open,
+        permanentJobLocation: permanentJob.open ? permanentJob.location!.trim() : null,
+        updatedAt: nowTimestamp(),
+      }, { merge: true });
+    }
 
     tx.set(db().collection('users').doc(uid), {
       activeRole: 'doctor',

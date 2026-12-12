@@ -436,8 +436,23 @@ class _VerificationCenterScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'A clear photo or PDF of your council registration certificate. Only the reviewer can open it.',
+                      loc.translate('certificateHint'),
                       style: AppTypography.bodyMedium(colors.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      key: const Key('certificate-why'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.verified_user_rounded, color: colors.accent, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            loc.translate('certificateWhy'),
+                            style: AppTypography.bodySmall(colors.textPrimary),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     for (final doc in _uploadedDocuments)
@@ -464,7 +479,7 @@ class _VerificationCenterScreenState
                       ),
                     if (_canEdit)
                       AppSecondaryButton(
-                        label: _uploadedDocuments.isEmpty ? 'Upload certificate' : 'Add another page',
+                        label: loc.translate(_uploadedDocuments.isEmpty ? 'uploadCertButton' : 'addAnotherPage'),
                         isLoading: _isUploading,
                         icon: Icons.upload_file_rounded,
                         foregroundColor: colors.accent,
