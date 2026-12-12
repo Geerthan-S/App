@@ -50,6 +50,8 @@ flutter test                 # expect 33 passed, 2 skipped
 
 The cloud machine couldn't open a browser, so the restyled admin panel has not been seen yet. Open `admin/index.html` through your usual local server (or `firebase emulators:start --only hosting`) and check the sign-in screen, sidebar and dashboard. Tell me anything that looks off.
 
+To approve doctors, see `admin-approve-doctor.md` in this folder.
+
 ## 5. Console steps (only you can do these)
 
 Do them in this order, and deploy functions only after each switch is ready.
