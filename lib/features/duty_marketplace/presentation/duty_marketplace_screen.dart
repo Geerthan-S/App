@@ -12,6 +12,7 @@ import '../../../core/widgets/language_selector_dialog.dart';
 import '../../../core/localization/language_provider.dart';
 import '../data/duty_repository.dart';
 import 'saved_searches_sheet.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class DutyMarketplaceScreen extends ConsumerStatefulWidget {
   const DutyMarketplaceScreen({super.key});
@@ -40,6 +41,7 @@ class _DutyMarketplaceScreenState extends ConsumerState<DutyMarketplaceScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         title: Text(loc.translate('marketplace')),
         actions: [
           IconButton(

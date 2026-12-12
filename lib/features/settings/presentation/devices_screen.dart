@@ -14,6 +14,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/account_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class DevicesScreen extends StatefulWidget {
   const DevicesScreen({super.key});
@@ -61,7 +62,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Devices')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Devices')),
       body: SafeArea(
         child: FutureBuilder<List<Map<String, dynamic>>>(
           future: _devices,

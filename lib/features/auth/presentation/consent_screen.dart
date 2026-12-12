@@ -16,6 +16,7 @@ import '../../../core/design_system/app_cards.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/navigation/onboarding_gate.dart';
 import '../../../core/config/backend_config.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class ConsentScreen extends ConsumerStatefulWidget {
   const ConsentScreen({super.key});
@@ -57,6 +58,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
     final colors = context.appColors;
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         title: const Text('Terms & Privacy'),
       ),
       body: SafeArea(

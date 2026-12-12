@@ -13,6 +13,7 @@ import '../../../core/widgets/onboarding_steps.dart';
 import '../../../core/widgets/language_selector_dialog.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../business/presentation/solo_practice_screen.dart' show SoloPracticeEntry;
+import '../../../core/widgets/workspace_hero.dart';
 
 class RoleSelectionScreen extends ConsumerWidget {
   const RoleSelectionScreen({super.key});
@@ -23,6 +24,7 @@ class RoleSelectionScreen extends ConsumerWidget {
     final colors = context.appColors;
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         title: Text(loc.translate('chooseAccountType')),
         actions: [
           IconButton(

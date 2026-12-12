@@ -19,6 +19,7 @@ import '../data/doctor_repository.dart';
 import '../../../core/widgets/onboarding_steps.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/widgets/profile_photo.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class DoctorOnboardingScreen extends ConsumerStatefulWidget {
   const DoctorOnboardingScreen({super.key});
@@ -142,7 +143,9 @@ class _DoctorOnboardingScreenState
     final colors = context.appColors;
     final loc = ref.watch(localizationProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(loc.translate('doctorRegistration'))),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: Text(loc.translate('doctorRegistration'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: AppSpacing.paddingScreen,

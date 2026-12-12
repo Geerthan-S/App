@@ -13,6 +13,7 @@ import '../../../core/widgets/status_badge.dart';
 import '../data/business_repository.dart';
 import 'razorpay_pay_button.dart';
 import 'upi_pay_button.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 /// A hospital's orders, or with no [organizationId] the signed-in doctor's own (booking fees, plans).
 class HospitalPaymentsScreen extends StatelessWidget {
@@ -25,7 +26,9 @@ class HospitalPaymentsScreen extends StatelessWidget {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Payments')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Payments')),
       body: StreamBuilder<List<Map<String, dynamic>>>(
         stream: organizationId == null ? BusinessRepository.watchMyOrders() : BusinessRepository.watchOrgOrders(organizationId!),
         builder: (context, snap) {

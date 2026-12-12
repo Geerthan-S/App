@@ -16,6 +16,7 @@ import '../../../core/errors/error_envelope.dart';
 import '../../../core/widgets/location_picker.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/business_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 /// Card offered next to hospital registration; hidden while the module is off.
 class SoloPracticeEntry extends StatelessWidget {
@@ -144,7 +145,9 @@ class _SoloPracticeScreenState extends State<SoloPracticeScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Post a relief duty')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Post a relief duty')),
       body: FutureBuilder<bool>(
         future: _ready,
         builder: (context, snap) {

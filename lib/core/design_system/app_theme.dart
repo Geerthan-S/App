@@ -109,19 +109,34 @@ class AppTheme {
         labelLarge: AppTypography.labelBold(colors.textPrimary),
         labelMedium: AppTypography.bodySmall(colors.textSecondary),
       ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: colors.bg,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: true,
-        titleTextStyle: AppTypography.headingSmall(
-          colors.textPrimary,
-        ).copyWith(fontSize: 16),
-        iconTheme: IconThemeData(color: colors.textPrimary, size: 22),
-        actionsIconTheme: IconThemeData(color: colors.textSecondary, size: 22),
-        systemOverlayStyle: overlayStyle,
-      ),
+      appBarTheme: AppThemeVariant.current.style.hero == HeroKind.gradientBand
+          // Midnight Fade: every screen's top bar is the navy fade band
+          // (drawn by AppBarFade in flexibleSpace), so its text is white.
+          ? AppBarTheme(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              centerTitle: true,
+              foregroundColor: Colors.white,
+              titleTextStyle: AppTypography.headingSmall(Colors.white).copyWith(fontSize: 16),
+              iconTheme: const IconThemeData(color: Colors.white, size: 22),
+              actionsIconTheme: const IconThemeData(color: Colors.white, size: 22),
+              systemOverlayStyle: SystemUiOverlayStyle.light,
+            )
+          : AppBarTheme(
+              backgroundColor: colors.bg,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              centerTitle: true,
+              titleTextStyle: AppTypography.headingSmall(
+                colors.textPrimary,
+              ).copyWith(fontSize: 16),
+              iconTheme: IconThemeData(color: colors.textPrimary, size: 22),
+              actionsIconTheme: IconThemeData(color: colors.textSecondary, size: 22),
+              systemOverlayStyle: overlayStyle,
+            ),
       iconTheme: IconThemeData(color: colors.textSecondary, size: 22),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(

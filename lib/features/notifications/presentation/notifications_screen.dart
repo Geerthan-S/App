@@ -9,6 +9,7 @@ import '../../../core/design_system/app_spacing.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../duty_marketplace/data/duty_repository.dart';
 import '../data/notification_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
@@ -27,7 +28,9 @@ class NotificationsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Notifications')),
       body: SafeArea(
         child: StreamBuilder<List<Map<String, dynamic>>>(
           stream: NotificationRepository.watchAll(),

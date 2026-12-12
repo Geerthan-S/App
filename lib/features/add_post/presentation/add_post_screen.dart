@@ -12,6 +12,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../duty_marketplace/data/duty_repository.dart';
 import '../../../core/errors/error_envelope.dart';
 import '../../../core/config/backend_config.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class AddPostScreen extends StatefulWidget {
   const AddPostScreen({super.key});
@@ -244,10 +245,11 @@ class _AddPostScreenState extends State<AddPostScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         centerTitle: false,
         toolbarHeight: 64,
         titleSpacing: AppSpacing.gutter,
-        titleTextStyle: AppTypography.headingLarge(colors.textPrimary),
+        titleTextStyle: AppTypography.headingLarge(Theme.of(context).appBarTheme.foregroundColor ?? colors.textPrimary),
         title: const Text('Post a Duty'),
       ),
       body: SafeArea(

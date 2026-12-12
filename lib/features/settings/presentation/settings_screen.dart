@@ -19,6 +19,7 @@ import '../../business/data/business_repository.dart';
 import '../../business/presentation/solo_practice_screen.dart' show SoloPracticeEntry;
 import '../../../core/services/push_registration_service.dart';
 import '../../business/presentation/hospital_payments_screen.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -31,7 +32,9 @@ class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Settings')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(

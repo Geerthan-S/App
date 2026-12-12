@@ -12,6 +12,7 @@ import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_buttons.dart';
 import '../../../core/design_system/app_inputs.dart';
 import '../data/auth_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
   final String phoneNumber;
@@ -114,6 +115,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     final colors = context.appColors;
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         title: const Text('Verify Phone'),
       ),
       body: SafeArea(

@@ -21,6 +21,7 @@ import '../data/verification_repository.dart';
 import '../../../core/widgets/onboarding_steps.dart';
 import '../../doctor_profile/data/doctor_repository.dart';
 import '../../settings/data/account_repository.dart' show callableErrorMessage;
+import '../../../core/widgets/workspace_hero.dart';
 
 class VerificationCenterScreen extends ConsumerStatefulWidget {
   const VerificationCenterScreen({super.key});
@@ -347,6 +348,7 @@ class _VerificationCenterScreenState
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         title: Text(loc.translate('verificationCenter')),
         actions: [
           IconButton(

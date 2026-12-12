@@ -9,6 +9,7 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../data/account_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class NotificationPreferencesScreen extends StatefulWidget {
   const NotificationPreferencesScreen({super.key});
@@ -74,6 +75,7 @@ class _NotificationPreferencesScreenState extends State<NotificationPreferencesS
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         title: const Text('Notification preferences'),
         bottom: _saving ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2)) : null,
       ),

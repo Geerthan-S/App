@@ -15,6 +15,7 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/account_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class PrivacyScreen extends StatefulWidget {
   const PrivacyScreen({super.key});
@@ -82,7 +83,9 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Your data')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Your data')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 8, AppSpacing.gutter, AppSpacing.lg),

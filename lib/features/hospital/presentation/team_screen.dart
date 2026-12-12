@@ -11,6 +11,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../settings/data/account_repository.dart';
 import '../data/team_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class TeamScreen extends StatefulWidget {
   final String organizationId;
@@ -137,7 +138,9 @@ class _TeamScreenState extends State<TeamScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: Text(widget.organizationName.isEmpty ? 'Team' : '${widget.organizationName} team')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: Text(widget.organizationName.isEmpty ? 'Team' : '${widget.organizationName} team')),
       body: SafeArea(
         child: FutureBuilder<TeamView>(
           future: _team,

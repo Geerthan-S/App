@@ -28,6 +28,7 @@ import '../../../core/widgets/status_badge.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../business/presentation/solo_practice_screen.dart' show SoloPracticeEntry;
 import '../../settings/data/account_repository.dart' show callableErrorMessage;
+import '../../../core/widgets/workspace_hero.dart';
 
 class HospitalProfileScreen extends StatefulWidget {
   const HospitalProfileScreen({super.key});
@@ -236,7 +237,9 @@ class _HospitalProfileScreenState extends State<HospitalProfileScreen> {
     final org = _selected;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Hospital verification')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Hospital verification')),
       body: SafeArea(
         child: _loading
             ? const LoadingView()

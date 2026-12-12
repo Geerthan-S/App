@@ -14,6 +14,7 @@ import '../../duty_marketplace/data/duty_repository.dart';
 import '../data/business_repository.dart';
 import 'duty_alerts_card.dart';
 import 'hospital_payments_screen.dart' show OrderCard;
+import '../../../core/widgets/workspace_hero.dart';
 
 class PremiumScreen extends StatefulWidget {
   const PremiumScreen({super.key});
@@ -73,7 +74,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Premium & Standby')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Premium & Standby')),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _features,
         builder: (context, featureSnap) {

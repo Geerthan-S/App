@@ -15,6 +15,7 @@ import '../../business/data/business_repository.dart';
 import '../data/channel_repository.dart';
 import '../domain/chat_models.dart';
 import 'chat_sheets.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class ChannelsScreen extends StatefulWidget {
   const ChannelsScreen({super.key});
@@ -140,7 +141,8 @@ class _ChannelsScreenState extends State<ChannelsScreen> {
           child: Scaffold(
             backgroundColor: colors.bg,
             appBar: AppBar(
-              title: const Text('Community'),
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Community'),
               actions: [
                 if (channelsOn) ...[
                   IconButton(tooltip: 'Join with code', icon: const Icon(Icons.vpn_key_rounded), onPressed: _joinByCode),

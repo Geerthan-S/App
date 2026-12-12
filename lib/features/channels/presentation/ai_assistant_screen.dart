@@ -14,6 +14,7 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/errors/error_envelope.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/channel_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({super.key});
@@ -78,7 +79,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('meDiAC AI')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('meDiAC AI')),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _status,
         builder: (context, statusSnap) {

@@ -12,6 +12,7 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../data/sos_repository.dart';
 import 'sos_button.dart' show callEmergencyServices;
+import '../../../core/widgets/workspace_hero.dart';
 
 class SosActiveScreen extends StatefulWidget {
   final String incidentId;
@@ -76,7 +77,9 @@ class _SosActiveScreenState extends State<SosActiveScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('SOS')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('SOS')),
       body: StreamBuilder<Map<String, dynamic>?>(
         stream: _incident,
         builder: (context, snap) {

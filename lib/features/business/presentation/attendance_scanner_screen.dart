@@ -13,6 +13,7 @@ import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_typography.dart';
 import '../../../core/errors/error_envelope.dart';
 import '../data/business_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class AttendanceScannerScreen extends StatefulWidget {
   final bool checkIn;
@@ -136,7 +137,9 @@ class _AttendanceScannerScreenState extends State<AttendanceScannerScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(title: Text(widget.checkIn ? 'Scan check-in code' : 'Scan check-out code')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: Text(widget.checkIn ? 'Scan check-in code' : 'Scan check-out code')),
       body: Stack(
         children: [
           MobileScanner(controller: _controller, onDetect: _onDetect),

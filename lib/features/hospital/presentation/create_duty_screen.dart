@@ -16,6 +16,7 @@ import '../../../core/localization/language_provider.dart';
 import '../../duty_marketplace/data/duty_repository.dart';
 import '../../../core/errors/error_envelope.dart';
 import '../../../core/config/backend_config.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class CreateDutyScreen extends ConsumerStatefulWidget {
   const CreateDutyScreen({super.key});
@@ -291,6 +292,7 @@ class _CreateDutyScreenState extends ConsumerState<CreateDutyScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         title: Text(loc.translate('postDuty')),
         actions: [
           IconButton(

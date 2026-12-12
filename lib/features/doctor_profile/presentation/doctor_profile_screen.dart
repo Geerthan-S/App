@@ -20,6 +20,7 @@ import '../../../core/widgets/language_selector_dialog.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/doctor_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class DoctorProfileScreen extends ConsumerStatefulWidget {
   const DoctorProfileScreen({super.key});
@@ -359,10 +360,11 @@ class _DoctorProfileScreenState extends ConsumerState<DoctorProfileScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         centerTitle: false,
         toolbarHeight: 64,
         titleSpacing: AppSpacing.gutter,
-        titleTextStyle: AppTypography.headingLarge(colors.textPrimary),
+        titleTextStyle: AppTypography.headingLarge(Theme.of(context).appBarTheme.foregroundColor ?? colors.textPrimary),
         title: Text(loc.translate('profile')),
         actions: [
           IconButton(

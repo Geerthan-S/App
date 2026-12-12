@@ -21,6 +21,7 @@ import '../data/channel_repository.dart';
 import '../domain/chat_models.dart';
 import 'chat_sheets.dart';
 import 'message_bubble.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class ChannelScreen extends StatefulWidget {
   final ChatRef chat;
@@ -346,7 +347,8 @@ class _ChannelScreenState extends State<ChannelScreen> {
           return Scaffold(
             backgroundColor: colors.bg,
             appBar: AppBar(
-              title: Column(
+        flexibleSpace: const AppBarFade(),
+        title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),

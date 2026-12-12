@@ -11,6 +11,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../business/presentation/booking_cancellation.dart' show CancellationDisclosure;
 import '../../hospital/data/hospital_repository.dart';
 import 'track_record.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class HospitalInfoScreen extends StatefulWidget {
   final String? organizationId;
@@ -73,7 +74,9 @@ class _HospitalInfoScreenState extends State<HospitalInfoScreen> {
 
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: Text('Hospital Profile')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: Text('Hospital Profile')),
       bottomNavigationBar: widget.acceptLabel == null || _org == null
           ? null
           : ProfileDecisionBar(acceptLabel: widget.acceptLabel!),

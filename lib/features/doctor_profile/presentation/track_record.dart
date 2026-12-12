@@ -9,6 +9,7 @@ import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_cards.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/doctor_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 /// Standing label and colour from the server (`standingOf`).
 const _standing = {
@@ -135,7 +136,9 @@ class _ProfileHistoryScreenState extends State<ProfileHistoryScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Duty history')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Duty history')),
       body: SafeArea(
         child: _entries.isEmpty && !_loading
             ? EmptyStateView(
@@ -277,7 +280,9 @@ class DoctorPublicProfileScreen extends StatelessWidget {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Doctor profile')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Doctor profile')),
       bottomNavigationBar: acceptLabel == null ? null : ProfileDecisionBar(acceptLabel: acceptLabel!),
       body: SafeArea(
         child: FutureBuilder<Map<String, dynamic>>(

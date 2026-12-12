@@ -11,6 +11,7 @@ import '../design_system/app_colors.dart';
 import '../design_system/app_spacing.dart';
 import '../design_system/app_typography.dart';
 import '../services/device_location.dart';
+import '../../core/widgets/workspace_hero.dart';
 
 const mapTileUrl = String.fromEnvironment('MAP_TILE_URL', defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
 const _mapAttribution = String.fromEnvironment('MAP_ATTRIBUTION', defaultValue: '© OpenStreetMap contributors');
@@ -66,7 +67,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: Text(widget.title)),
       body: Column(
         children: [
           Expanded(

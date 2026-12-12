@@ -12,6 +12,7 @@ import '../../../core/widgets/report_sheet.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../settings/data/account_repository.dart' show callableErrorMessage;
 import '../data/chat_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
@@ -105,6 +106,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         titleSpacing: 0,
         title: StreamBuilder<ChatThread?>(
           stream: _thread,

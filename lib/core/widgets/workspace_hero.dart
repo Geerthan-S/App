@@ -456,3 +456,33 @@ class WorkspaceCanvas extends StatelessWidget {
     );
   }
 }
+
+
+/// The navy fade behind a screen's AppBar in Midnight Fade, with rounded
+/// bottom corners. Draws nothing in other themes.
+class AppBarFade extends StatelessWidget {
+  const AppBarFade({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.appStyle;
+    if (style.hero != HeroKind.gradientBand) return const SizedBox.shrink();
+    // flexibleSpace gets no height of its own, so size to the bar.
+    final appBar = context.findAncestorWidgetOfExactType<AppBar>();
+    final height = MediaQuery.paddingOf(context).top +
+        (appBar?.toolbarHeight ?? kToolbarHeight) +
+        (appBar?.bottom?.preferredSize.height ?? 0);
+    return Container(
+      width: double.infinity,
+      height: height,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: style.heroGradient,
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+      ),
+    );
+  }
+}

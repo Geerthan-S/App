@@ -10,6 +10,7 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../data/chat_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class ChatsScreen extends StatelessWidget {
   final String? organizationId;
@@ -25,7 +26,9 @@ class ChatsScreen extends StatelessWidget {
     final stream = organizationId == null ? ChatRepository.watchDoctorThreads() : ChatRepository.watchOrgThreads(organizationId!);
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: Text(organizationName == null ? 'Chats' : '$organizationName · Chats')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: Text(organizationName == null ? 'Chats' : '$organizationName · Chats')),
       body: SafeArea(
         child: StreamBuilder<List<ChatThread>>(
           stream: stream,

@@ -9,6 +9,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../settings/data/account_repository.dart';
 import '../data/team_repository.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class InvitationsScreen extends StatefulWidget {
   const InvitationsScreen({super.key});
@@ -50,7 +51,9 @@ class _InvitationsScreenState extends State<InvitationsScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Invitations')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Invitations')),
       body: SafeArea(
         child: FutureBuilder<List<Map<String, dynamic>>>(
           future: _invites,

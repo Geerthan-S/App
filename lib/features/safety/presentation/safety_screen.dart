@@ -12,6 +12,7 @@ import '../../../core/widgets/ui_kit.dart';
 import '../../business/data/business_repository.dart';
 import '../data/sos_repository.dart';
 import 'sos_button.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class SafetyScreen extends StatefulWidget {
   const SafetyScreen({super.key});
@@ -53,7 +54,9 @@ class _SafetyScreenState extends State<SafetyScreen> {
     final colors = context.appColors;
     return Scaffold(
       backgroundColor: colors.bg,
-      appBar: AppBar(title: const Text('Safety')),
+      appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: const Text('Safety')),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _features,
         builder: (context, snap) {

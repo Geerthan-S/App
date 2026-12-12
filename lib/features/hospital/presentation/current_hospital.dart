@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 /// The hospital the dashboard has selected. The Chats and Team tabs follow it.
 final currentHospital = ValueNotifier<({String id, String name})?>(null);
@@ -17,7 +18,9 @@ class HospitalTab extends StatelessWidget {
         builder: (context, hospital, _) => hospital != null
             ? builder(hospital)
             : Scaffold(
-                appBar: AppBar(title: Text(title)),
+                appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: Text(title)),
                 body: const EmptyStateView(
                   icon: Icons.apartment_rounded,
                   title: 'Register your hospital first',

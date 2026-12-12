@@ -336,7 +336,9 @@ class _HospitalDashboardScreenState
 
     if (_selectedOrgId == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(loc.translate('hospitalOperations'))),
+        appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
+        title: Text(loc.translate('hospitalOperations'))),
         body: EmptyStateView(
           icon: Icons.apartment_rounded,
           title: 'Register your hospital',

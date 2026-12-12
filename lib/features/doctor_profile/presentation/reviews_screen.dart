@@ -11,6 +11,7 @@ import '../../../core/design_system/app_typography.dart';
 import '../../../core/design_system/app_spacing.dart';
 import '../../../core/design_system/app_cards.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class ReviewsScreen extends StatelessWidget {
   final String title;
@@ -34,6 +35,7 @@ class ReviewsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         title: Text(title),
       ),
       body: SafeArea(

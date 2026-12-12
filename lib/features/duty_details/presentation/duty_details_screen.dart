@@ -32,6 +32,7 @@ import '../../hospital/data/hospital_repository.dart';
 import '../../chat/data/chat_repository.dart';
 import '../../settings/data/account_repository.dart' show callableErrorMessage;
 import '../../business/presentation/booking_fee_note.dart';
+import '../../../core/widgets/workspace_hero.dart';
 
 class DutyDetailsScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> duty;
@@ -490,6 +491,7 @@ class _DutyDetailsScreenState extends ConsumerState<DutyDetailsScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
+        flexibleSpace: const AppBarFade(),
         actions: [
           if ((duty['organizationId'] as String? ?? '').isNotEmpty)
             IconButton(
